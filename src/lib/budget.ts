@@ -1,6 +1,7 @@
 import { bounds } from './geometry';
 import { simplifyTrack, type SimplifyResult } from './simplify';
 import { MIN_RADIUS_MM, OVERLAP_MM, PAPER, ROAD_WIDTH_MM } from './units';
+import { carSpec, minDrivableRoadMm, type CarScale } from './car';
 import type { PaperId, Track } from './types';
 
 export type Grid = { cols: number; rows: number; orientation: 'portrait' | 'landscape' };
@@ -47,7 +48,7 @@ export type SizeEvaluation = {
   simplified: SimplifyResult;
 };
 
-export function evaluateSize(track: Track, sheets: number, paper: PaperId, roadWidthMm = ROAD_WIDTH_MM): SizeEvaluation {
+export function evaluateSize(track: Track, sheets: number, paper: PaperId, roadWidthMm = ROAD_WIDTH_MM, carScale: CarScale = '1:64'): SizeEvaluation {
   const k = roadWidthMm / ROAD_WIDTH_MM;
   const b = bounds(track.centerline);
   const aspect = (b.maxX - b.minX) / Math.max(b.maxY - b.minY, 1e-9);
@@ -94,9 +95,10 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId, roadW
   if (simplified.crossingsBefore > simplified.crossings.length) {
     messages.push(`This circuit crosses itself (${simplified.crossingsBefore}×) but the crossing is lost at this size; the shape is simplified into a loop. The bridge helper is planned for a later version.`);
   }
-  if (roadWidthMm < MIN_DRIVABLE_ROAD_MM) {
+  const car = carSpec(carScale);
+  if (roadWidthMm < minDrivableRoadMm(car)) {
     if (verdict === 'ok') verdict = 'warn';
-    messages.push(`Road is ${Math.round(roadWidthMm)} mm: narrower than a 1:64 car (about 30 mm), so this is wall art, not a track to drive on.`);
+    messages.push(`Road is ${Math.round(roadWidthMm)} mm: narrower than a ${car.scale} car (about ${car.widthMm} mm wide), so this is wall art, not a track to drive on.`);
   }
   return { roadWidthMm, scale: k, verdict, grid, footprint, messages, stats: { sheets: used, floorCm, tapingMinutes }, simplified };
 }

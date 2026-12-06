@@ -1,6 +1,7 @@
 'use client';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AdvancedSize } from '@/components/AdvancedSize';
+import { carSpec, type CarScale } from '@/lib/car';
 import { DownloadButton } from '@/components/DownloadButton';
 import { PrintChecklist } from '@/components/PrintChecklist';
 import { Preview } from '@/components/Preview';
@@ -19,6 +20,7 @@ export default function Page() {
   const [sheetsRaw, setSheets] = useState(DEFAULT_SHEETS);
   const [paper, setPaper] = useState<PaperId>('A4');
   const [roadWidth, setRoadWidth] = useState(50);
+  const [carScale, setCarScale] = useState<CarScale>('1:64');
   const [busy, setBusy] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState('');
@@ -32,7 +34,7 @@ export default function Page() {
     loadTrack(trackId).then(setTrack).catch((e) => setError(String(e.message)));
   }, [trackId]);
 
-  const evaluation = useMemo(() => (track ? evaluateSize(track, sheets, paper, roadWidth) : null), [track, sheets, paper, roadWidth]);
+  const evaluation = useMemo(() => (track ? evaluateSize(track, sheets, paper, roadWidth, carScale) : null), [track, sheets, paper, roadWidth, carScale]);
   const meta = useMemo(() => (track ? { id: track.id, name: track.name, lengthKm: track.lengthKm } : undefined), [track]);
   const scene = useMemo(() => (evaluation ? buildScene(evaluation.simplified, theme, evaluation.footprint, meta, evaluation.roadWidthMm) : null), [evaluation, theme, meta]);
   const tiles = useMemo(() => (scene && evaluation ? tile(scene, evaluation.grid, paper) : []), [scene, evaluation, paper]);
@@ -94,7 +96,7 @@ export default function Page() {
           <section>
             <h2><span>03</span>Size</h2>
             {evaluation && (
-              <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} roadWidthMm={roadWidth} onRoadWidth={setRoadWidth} onChange={(s, p) => { setSheets(s); setPaper(p); }} onOpenChange={setAdvancedOpen} />
+              <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} roadWidthMm={roadWidth} onRoadWidth={setRoadWidth} carScale={carScale} onCarScale={(c) => { setRoadWidth(Math.round((roadWidth / carSpec(carScale).widthMm) * carSpec(c).widthMm)); setCarScale(c); }} onChange={(s, p) => { setSheets(s); setPaper(p); }} onOpenChange={setAdvancedOpen} />
             )}
             {!advancedOpen && evaluation?.messages.map((m) => (<p key={m} className="caution"><b>Caution</b>{m}</p>))}
           </section>
@@ -105,7 +107,7 @@ export default function Page() {
             {error && <p className="caution"><b>Error</b>{error}</p>}
           </section>
         </aside>
-        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} centerline={evaluation?.simplified.centerline} scale={evaluation?.scale} /> : <p className="loading">Loading circuits…</p>}</div>
+        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} centerline={evaluation?.simplified.centerline} scale={evaluation?.scale} carScale={carScale} /> : <p className="loading">Loading circuits…</p>}</div>
       </main>
 
       <footer>

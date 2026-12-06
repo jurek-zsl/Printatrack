@@ -4,8 +4,7 @@ import { sceneToSvg, type Scene } from '@/lib/scene';
 import type { Sheet } from '@/lib/tiler';
 import type { Pt } from '@/lib/types';
 import { startOnStraight } from '@/lib/themes/dress';
-import { makeRoute, cornerSpeedFactor, CAR_LENGTH_MM, CAR_WIDTH_MM } from '@/lib/car';
-import { MIN_RADIUS_MM } from '@/lib/units';
+import { makeRoute, cornerSpeedFactor, carSpec, carMinRadiusMm, minDrivableRoadMm, CAR_LENGTH_MM, CAR_WIDTH_MM, type CarScale } from '@/lib/car';
 
 const COLOURS = ['#ff3b1f', '#ffc400', '#19a8ff', '#9be22a'];
 const SPEEDS = [{ label: 'Slow', v: 250 }, { label: 'Cruise', v: 500 }, { label: 'Fast', v: 900 }];
@@ -30,13 +29,15 @@ function Car({ colour }: { colour: string }) {
 }
 
 /** `centerline` is in virtual mm (road = 50 mm); `scale` converts it to the scene's real mm. */
-export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene; sheets: Sheet[]; centerline?: Pt[]; scale?: number }) {
+export function Preview({ scene, sheets, centerline, scale = 1, carScale = '1:64' }: { scene: Scene; sheets: Sheet[]; centerline?: Pt[]; scale?: number; carScale?: CarScale }) {
+  const spec = carSpec(carScale);
+  const k = spec.lengthMm / CAR_LENGTH_MM; // the car is drawn at 1:64 size and scaled
   const route = useMemo(
     () => (centerline && centerline.length > 3 ? makeRoute(startOnStraight(centerline).path.map((p) => [p[0] * scale, p[1] * scale] as Pt)) : null),
     [centerline, scale],
   );
-  const carFits = scene.roadWidthMm >= CAR_WIDTH_MM + 4;
-  const lanes = Math.max(1, Math.floor(scene.roadWidthMm / (CAR_WIDTH_MM + 6)));
+  const carFits = scene.roadWidthMm >= minDrivableRoadMm(spec);
+  const lanes = Math.max(1, Math.floor(scene.roadWidthMm / (spec.widthMm + 6 * k)));
   const [driving, setDriving] = useState(false);
   const [carOn, setCarOn] = useState(true);
   const [colour, setColour] = useState(COLOURS[0]);
@@ -55,7 +56,7 @@ export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene
     let raf = 0, last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const f = slowRef.current ? cornerSpeedFactor(route.radiusAt(distRef.current + CAR_LENGTH_MM)) : 1; // look a car-length ahead and brake
+      const f = slowRef.current ? cornerSpeedFactor(route.radiusAt(distRef.current + spec.lengthMm)) : 1; // look a car-length ahead and brake
       distRef.current = (distRef.current + speedRef.current * f * dt) % route.total;
       setDist(distRef.current);
       raf = requestAnimationFrame(tick);
@@ -67,7 +68,7 @@ export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene
   // Parked: nose just behind the start line, so it sits on the grid.
   const pose = route ? route.at(dist) : null;
   const radius = route ? route.radiusAt(dist) : Infinity;
-  const tight = driving && radius < MIN_RADIUS_MM * 0.9; // a real car's turning limit, so it does not scale with the road
+  const tight = driving && radius < carMinRadiusMm(spec) * 0.9; // a real car's turning limit, so it does not scale with the road
 
   return (
     <div className="preview">
@@ -83,7 +84,7 @@ export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene
             </text>
           ))}
           {carOn && pose && (
-            <g data-testid="car" data-tight={tight || undefined} transform={`translate(${pose.x} ${pose.y}) rotate(${pose.angle})`}>
+            <g data-testid="car" data-tight={tight || undefined} transform={`translate(${pose.x} ${pose.y}) rotate(${pose.angle}) scale(${k})`}>
               <Car colour={colour} />
               {tight && <rect x={-CAR_LENGTH_MM / 2 - 4} y={-CAR_WIDTH_MM / 2 - 4} width={CAR_LENGTH_MM + 8} height={CAR_WIDTH_MM + 8} rx={12} fill="none" stroke="#ff2a2a" strokeWidth={2.5} strokeDasharray="6 4" />}
             </g>
@@ -91,7 +92,7 @@ export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene
         </svg>
       </div>
       <div className="car-bar">
-        <span className="car-label">1:64 test car</span>
+        <span className="car-label">{carScale} test car</span>
         <span className="car-fit" data-fits={carFits || undefined}>{carFits ? `${lanes} ${lanes === 1 ? 'car' : 'cars'} wide` : 'road too narrow for a car'}</span>
         <button className={`car-btn${driving ? ' on' : ''}`} disabled={!route || !carOn} onClick={() => setDriving((d) => !d)}>
           {driving ? 'Pause' : 'Drive'}
@@ -112,7 +113,7 @@ export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene
         <label className="car-toggle"><input type="checkbox" checked={slowdown} onChange={(e) => setSlowdown(e.target.checked)} /> Slow in corners</label>
         <label className="car-toggle"><input type="checkbox" checked={carOn} onChange={(e) => { setCarOn(e.target.checked); if (!e.target.checked) setDriving(false); }} /> Show car</label>
       </div>
-      <p className="preview-cap">Sheet numbers show the order to tape them together · the car is true 1:64 size (about 7 cm)</p>
+      <p className="preview-cap">Sheet numbers show the order to tape them together · the car is true {carScale} size (about {Math.round(spec.lengthMm / 10)} cm)</p>
     </div>
   );
 }

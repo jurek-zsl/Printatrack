@@ -66,4 +66,9 @@ describe('budget', () => {
     expect(r.verdict).toBe('block');
     expect(r.messages.join(' ')).toMatch(/at least 80 mm/);
   });
+  it('a 20 mm road is drivable for 1:160 cars but only wall art for 1:64', () => {
+    const t = mk(ellipse(1000, 800));
+    expect(evaluateSize(t, DEFAULT_SHEETS, 'A4', 20, '1:64').messages.join(' ')).toMatch(/narrower than a 1:64 car/);
+    expect(evaluateSize(t, DEFAULT_SHEETS, 'A4', 20, '1:160').messages.join(' ')).not.toMatch(/narrower than/);
+  });
 });
