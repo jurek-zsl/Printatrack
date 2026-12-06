@@ -19,6 +19,7 @@ export default function Page() {
   const [sheetsRaw, setSheets] = useState(DEFAULT_SHEETS);
   const [paper, setPaper] = useState<PaperId>('A4');
   const [busy, setBusy] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState('');
   const sheets = useDeferredValue(sheetsRaw);
 
@@ -64,10 +65,10 @@ export default function Page() {
             <button type="button" className={theme === 'mono' ? 'on' : ''} onClick={() => setTheme('mono')}>✏️ Ink saver</button>
           </div>
           {evaluation && (
-            <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} onChange={(s, p) => { setSheets(s); setPaper(p); }} />
+            <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} onChange={(s, p) => { setSheets(s); setPaper(p); }} onOpenChange={setAdvancedOpen} />
           )}
           {evaluation && <p className="muted">{evaluation.stats.sheets} sheets · about {evaluation.stats.floorCm[0]} × {evaluation.stats.floorCm[1]} cm · ~{evaluation.stats.tapingMinutes} min taping</p>}
-          {evaluation?.messages.map((m) => (<p key={m} className="warning">⚠ {m}</p>))}
+          {!advancedOpen && evaluation?.messages.map((m) => (<p key={m} className="warning">⚠ {m}</p>))}
           <h2>3. Print</h2>
           <PrintChecklist />
           <DownloadButton verdict={evaluation?.verdict ?? 'block'} busy={busy} onClick={download} />

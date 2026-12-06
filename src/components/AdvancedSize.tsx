@@ -8,13 +8,14 @@ type Props = {
   footprintCm: [number, number];
   messages: string[];
   onChange: (sheets: number, paper: PaperId) => void;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function AdvancedSize({ sheets, paper, footprintCm, messages, onChange }: Props) {
+export function AdvancedSize({ sheets, paper, footprintCm, messages, onChange, onOpenChange }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <section className="advanced">
-      <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="link" aria-expanded={open} onClick={() => { setOpen(!open); onOpenChange?.(!open); }}>
         Advanced size {open ? '▴' : '▾'}
       </button>
       {open && (
