@@ -2,7 +2,8 @@ import { PDFDocument, PDFPage, StandardFonts, rgb, type PDFFont } from 'pdf-lib'
 import type { Grid } from './budget';
 import type { Layer, Scene } from './scene';
 import { assemblyMap, type Sheet } from './tiler';
-import { OVERLAP_MM, PAPER } from './units';
+import { PAPER } from './units';
+import { placePills } from './pills';
 import type { PaperId, Pt } from './types';
 
 const K = 72 / 25.4; // mm → pt
@@ -51,17 +52,21 @@ function text(page: PDFPage, s: string, xMm: number, yTopMm: number, pageH: numb
   page.drawText(s, { x: xMm * K, y: (pageH - yTopMm) * K, size: sizePt, font, color: rgb(0.1, 0.1, 0.1) });
 }
 
-/** White pill sized to its text. Position in mm (left edge, baseline from top); everything else in pt. */
-function pill(page: PDFPage, s: string, xMm: number, baseMm: number, pageH: number, font: PDFFont, size: number, border?: [number, number, number]) {
-  const padX = 4, padY = 3.5;
-  const w = font.widthOfTextAtSize(s, size);
-  const x = xMm * K, y = (pageH - baseMm) * K;
+const PAD_X = 4, PAD_Y = 3.5; // pt
+
+/** Size of a pill around `s`, in mm. */
+function pillSize(s: string, font: PDFFont, size: number): { w: number; h: number } {
+  return { w: (font.widthOfTextAtSize(s, size) + PAD_X * 2) / K, h: (size + PAD_Y * 2) / K };
+}
+
+/** White pill around its text. (xMm, yMm) is its top-left corner in page-local mm. */
+function pill(page: PDFPage, s: string, xMm: number, yMm: number, pageH: number, font: PDFFont, size: number, border?: [number, number, number]) {
+  const { w, h } = pillSize(s, font, size);
   page.drawRectangle({
-    x: x - padX, y: y - padY - size * 0.22, width: w + padX * 2, height: size + padY * 2,
+    x: xMm * K, y: (pageH - yMm - h) * K, width: w * K, height: h * K,
     color: rgb(1, 1, 1), opacity: 0.92, ...(border ? { borderColor: rgb(...border), borderWidth: 1 } : {}),
   });
-  page.drawText(s, { x, y, size, font, color: rgb(0.1, 0.1, 0.1) });
-  return w / K; // width in mm
+  page.drawText(s, { x: xMm * K + PAD_X, y: (pageH - yMm - h) * K + PAD_Y + size * 0.2, size, font, color: rgb(0.1, 0.1, 0.1) });
 }
 
 function instructionPage(doc: PDFDocument, paper: PaperId, grid: Grid, sheets: Sheet[], title: string, bold: PDFFont, font: PDFFont) {
@@ -113,12 +118,18 @@ export async function exportPdf(
         thickness: 0.6, color: rgb(0.3, 0.3, 0.3), dashArray: [4, 3],
       });
     }
-    // label (outside the 6 mm printer margin) and footer, kept inside the overlap strips
-    pill(page, sh.label, sh.labelPos[0] + 2, sh.labelPos[1] + 4, sh.pageH, bold, 10);
-    const footY = sh.pageH - OVERLAP_MM - 4.5; // clear of the dashed cut line
-    const bw = bold.widthOfTextAtSize(BADGE_TEXT, 9) / K;
-    pill(page, BADGE_TEXT, sh.pageW - OVERLAP_MM - 6 - bw - 2, footY, sh.pageH, bold, 9, [0.84, 0.16, 0.16]);
-    pill(page, OSM_TEXT, OVERLAP_MM + 6, footY, sh.pageH, font, 7);
+    // Label, badge and map credit go in whichever corners are furthest from the road.
+    const roadPath = scene.layers.find((l) => l.id === 'centerline')?.paths[0] ?? [];
+    const local = roadPath.map((q) => [q[0] - ox, q[1] - oy] as Pt);
+    const sizes = {
+      label: pillSize(sh.label, bold, 10),
+      badge: pillSize(BADGE_TEXT, bold, 9),
+      credit: pillSize(OSM_TEXT, font, 7),
+    };
+    const pos = placePills(sh.pageW, sh.pageH, local, sizes);
+    pill(page, sh.label, pos.label.x, pos.label.y, sh.pageH, bold, 10);
+    pill(page, BADGE_TEXT, pos.badge.x, pos.badge.y, sh.pageH, bold, 9, [0.84, 0.16, 0.16]);
+    pill(page, OSM_TEXT, pos.credit.x, pos.credit.y, sh.pageH, font, 7);
   }
   return doc.save();
 }
