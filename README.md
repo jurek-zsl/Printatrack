@@ -10,7 +10,7 @@ Real circuits can't be printed at true scale (Spa would be ~110 m of floor at 1:
 
 1. **Fixed road width** (50 mm) that fits 1:64 cars.
 2. **Simplifier** fits the circuit's centerline into a sheet budget and softens only the bends tighter than a toy car can take (130 mm radius), reporting what it dropped.
-3. **Size budget** defaults to *medium* (12–16 A4 sheets, about 1.2 m). A collapsed **Advanced size** panel allows other sizes, with warnings computed from the real result, and a hard block when a size can't work.
+3. **Size budget** defaults to **60 A4 sheets** (about 2.4 × 1.4 m) because that is where real circuits actually look like themselves; at 14 sheets most circuits collapse into blobs. A collapsed **Advanced size** panel allows 1–100 sheets, with warnings computed from the real result (under 40 sheets: shape heavily simplified; over 80: huge), and a hard block when a size can't work.
 4. **Tiler** splits the mat into numbered sheets with 12 mm overlaps, cut guides and an assembly map (blank sheets are skipped).
 5. **PDF export** (pdf-lib) adds a print-at-100% instruction page with a 50 mm scale-check box, and a *Printed with Printatrack* badge plus OSM attribution on every sheet.
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseGrid, gridFootprintMm, evaluateSize } from './budget';
+import { chooseGrid, gridFootprintMm, evaluateSize, DEFAULT_SHEETS } from './budget';
 import type { Pt, Track } from './types';
 
 const mk = (centerline: Pt[]): Track => ({ id: 't', name: 't', country: 'XX', lengthKm: 1, centerline, closed: true, crossings: [] });
@@ -13,16 +13,18 @@ const star = (n: number): Pt[] =>
   });
 
 describe('budget', () => {
-  it('14 A4 sheets for an oval is ok', () => {
-    expect(evaluateSize(mk(ellipse(1000, 800)), 14, 'A4').verdict).toBe('ok');
+  it('default 60 A4 sheets for an oval is ok', () => {
+    expect(evaluateSize(mk(ellipse(1000, 800)), DEFAULT_SHEETS, 'A4').verdict).toBe('ok');
   });
   it('6 sheets warns', () => {
     const r = evaluateSize(mk(ellipse(1000, 800)), 6, 'A4');
     expect(r.verdict).toBe('warn');
     expect(r.messages.join(' ')).toMatch(/\d+ corner/);
+    expect(evaluateSize(mk(ellipse(1000, 800)), 39, 'A4').verdict).toBe('warn');
+    expect(evaluateSize(mk(ellipse(1000, 800)), 40, 'A4').verdict).toBe('ok');
   });
-  it('45 sheets warns with floor size in cm', () => {
-    const r = evaluateSize(mk(ellipse(1000, 800)), 45, 'A4');
+  it('100 sheets warns with floor size in cm', () => {
+    const r = evaluateSize(mk(ellipse(1000, 800)), 100, 'A4');
     expect(r.verdict).toBe('warn');
     expect(r.messages.join(' ')).toMatch(/\d+ × \d+ cm/);
   });

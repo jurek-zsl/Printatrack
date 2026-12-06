@@ -22,7 +22,7 @@ export function AdvancedSize({ sheets, paper, footprintCm, messages, onChange, o
         <div className="advanced-body">
           <label>
             Sheets: <b>{sheets}</b>
-            <input type="range" min={1} max={60} value={sheets} onChange={(e) => onChange(Number(e.target.value), paper)} />
+            <input type="range" min={1} max={100} value={sheets} onChange={(e) => onChange(Number(e.target.value), paper)} />
           </label>
           <label>
             Paper{' '}

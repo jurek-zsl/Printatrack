@@ -6,7 +6,7 @@ import { exportPdf } from '../src/lib/pdf';
 import { validateTrack } from '../src/lib/library';
 const [id, theme, out] = process.argv.slice(2);
 const track = validateTrack(JSON.parse(readFileSync(`public/tracks/${id}.json`, 'utf8')));
-const ev = evaluateSize(track, 14, 'A4');
+const ev = evaluateSize(track, 60, 'A4');
 console.log(id, ev.verdict, ev.grid, ev.messages, ev.stats, 'corners dropped', ev.simplified.loss.cornersDropped);
 const scene = buildScene(ev.simplified, theme as 'mono' | 'color', ev.footprint);
 const sheets = tile(scene, ev.grid, 'A4');
