@@ -12,8 +12,20 @@ const ENDPOINTS = [
   "https://overpass.private.coffee/api/interpreter",
 ];
 
+let uid = 1e9;
 async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
-  const q = `[out:json][timeout:60];way["highway"="raceway"](around:${c.radiusM},${c.lat},${c.lon});out geom;`;
+  if (c.relation) {
+    const rel = await overpass(`[out:json][timeout:90];relation(${c.relation});out geom;`);
+    const members = (rel[0] as unknown as { members: { type: string; ref: number; role: string; geometry?: { lat: number; lon: number }[] }[] }).members;
+    const seen = new Set<number>();
+    return members.filter((m) => m.type === 'way' && m.geometry && !/pit/i.test(m.role) && !seen.has(m.ref) && seen.add(m.ref)).map((m) => ({
+      nodes: m.geometry!.map(() => uid++), geometry: m.geometry!, tags: {},
+    }));
+  }
+  const sel = `way["highway"="raceway"]`;
+  return overpass(`[out:json][timeout:60];${sel}(around:${c.radiusM},${c.lat},${c.lon});out geom;`);
+}
+async function overpass(q: string): Promise<OsmWay[]> {
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const res = await fetch(ENDPOINTS[attempt % ENDPOINTS.length], {
@@ -25,7 +37,59 @@ async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
     } catch { /* try next endpoint */ }
     await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
   }
-  throw new Error(`Overpass failed for ${c.id}`);
+  throw new Error('Overpass failed');
+}
+
+/** Split ways at junction nodes shared with other ways, then snap endpoints that nearly touch (OSM gaps). */
+function prepare(ways: OsmWay[], SNAP_M = 15): OsmWay[] {
+  const count = new Map<number, number>();
+  for (const w of ways) for (const n of new Set(w.nodes)) count.set(n, (count.get(n) ?? 0) + 1);
+  const parts: OsmWay[] = [];
+  for (const w of ways) {
+    let a = 0;
+    for (let i = 1; i < w.nodes.length; i++) {
+      if (i === w.nodes.length - 1 || (count.get(w.nodes[i]) ?? 0) > 1) {
+        parts.push({ nodes: w.nodes.slice(a, i + 1), geometry: w.geometry.slice(a, i + 1), tags: w.tags });
+        a = i;
+      }
+    }
+  }
+  // snap endpoints within SNAP_M of each other to a shared synthetic node id
+  const ends: { w: number; end: 0 | 1; x: number; y: number }[] = [];
+  const lat0 = parts[0]?.geometry[0].lat ?? 0;
+  const m = (g: { lat: number; lon: number }) => [g.lon * Math.cos((lat0 * Math.PI) / 180) * 111320, g.lat * 110574];
+  parts.forEach((w, i) => { const a = m(w.geometry[0]), b = m(w.geometry[w.geometry.length - 1]); ends.push({ w: i, end: 0, x: a[0], y: a[1] }, { w: i, end: 1, x: b[0], y: b[1] }); });
+  const id = new Array(ends.length).fill(-1); let next = -1;
+  for (let i = 0; i < ends.length; i++) {
+    if (id[i] !== -1) continue;
+    id[i] = next--;
+    for (let j = i + 1; j < ends.length; j++) if (id[j] === -1 && Math.hypot(ends[i].x - ends[j].x, ends[i].y - ends[j].y) < SNAP_M) id[j] = id[i];
+  }
+  ends.forEach((e, k) => { const w = parts[e.w]; w.nodes = [...w.nodes]; w.nodes[e.end === 0 ? 0 : w.nodes.length - 1] = id[k]; });
+  return parts;
+}
+
+/** Chain relation members greedily by nearest endpoint; stops at the first gap over 100 m (stray pit links). */
+function chainInOrder(ways: OsmWay[]): Chain | null {
+  type G = { lat: number; lon: number };
+  const d = (a: G, b: G) => Math.hypot((a.lon - b.lon) * 0.72 * 111320, (a.lat - b.lat) * 110574);
+  const rest = ways.slice(1);
+  if (!ways.length) return null;
+  const g0 = ways[0].geometry;
+  const gap = (g: G[]) => Math.min(...rest.map((o) => Math.min(d(g[g.length - 1], o.geometry[0]), d(g[g.length - 1], o.geometry[o.geometry.length - 1]))));
+  const rev = rest.length && gap([...g0].reverse()) < gap(g0);
+  const pts: G[] = rev ? [...g0].reverse() : [...g0];
+  while (rest.length) {
+    const e = pts[pts.length - 1];
+    let bi = 0, bd = Infinity;
+    rest.forEach((o, i) => { const v = Math.min(d(e, o.geometry[0]), d(e, o.geometry[o.geometry.length - 1])); if (v < bd) { bd = v; bi = i; } });
+    if (bd > 100) break;
+    let g = rest[bi].geometry;
+    if (d(e, g[g.length - 1]) < d(e, g[0])) g = [...g].reverse();
+    pts.push(...g);
+    rest.splice(bi, 1);
+  }
+  return { ids: [], pts };
 }
 
 type Chain = { ids: number[]; pts: { lat: number; lon: number }[] };
@@ -35,7 +99,7 @@ const isPit = (w: OsmWay) => /pit/i.test(`${w.tags?.name ?? ''} ${w.tags?.servic
 function bestLoop(ways: OsmWay[], realKm: number): Chain | null {
   let best: Chain | null = null;
   let bestErr = Infinity;
-  let budget = 200000;
+  let budget = 2000000;
   const wlen = ways.map((w) => length(project(w.geometry), false));
   const target = realKm * 1000;
   for (let s = 0; s < ways.length; s++) {
@@ -84,8 +148,11 @@ async function main() {
   for (const c of TRACKS) {
     if (existsSync(`public/tracks/${c.id}.json`) && !process.env.FORCE) continue; // only fetch missing circuits
     let ways: OsmWay[];
-    try { ways = (await fetchWays(c)).filter((w) => !isPit(w)); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
-    const loop = bestLoop(ways, c.realKm);
+    try { ways = prepare((await fetchWays(c)).filter((w) => !isPit(w))); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
+    if (process.env.DEBUG_WAYS) writeFileSync(`/private/tmp/claude-501/s/206011787417/scratchpad/${c.id}-ways.json`, JSON.stringify(ways));
+    let loop = c.relation ? chainInOrder(ways) : bestLoop(ways, c.realKm);
+    const lenOf = (l: Chain | null) => (l ? length(project(l.pts), true) / 1000 : Infinity);
+    if (c.relation && Math.abs(lenOf(loop) - c.realKm) / c.realKm > 0.1) loop = bestLoop(prepare(ways, 70), c.realKm) ?? loop;
     if (!loop) { console.error(`✗ ${c.id}: no closed loop from ${ways.length} ways`); continue; }
     const centerline = dedupeClosed(project(loop.pts));
     const lengthKm = Math.round(length(centerline, true)) / 1000;

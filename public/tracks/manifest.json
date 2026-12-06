@@ -1,5 +1,11 @@
 [
   {
+    "id": "albert-park",
+    "name": "Albert Park",
+    "country": "AU",
+    "lengthKm": 5.294
+  },
+  {
     "id": "bahrain",
     "name": "Bahrain",
     "country": "BH",
@@ -90,6 +96,12 @@
     "lengthKm": 3.59
   },
   {
+    "id": "monaco",
+    "name": "Monaco",
+    "country": "MC",
+    "lengthKm": 3.324
+  },
+  {
     "id": "monza",
     "name": "Monza",
     "country": "IT",
@@ -148,6 +160,12 @@
     "name": "Shanghai",
     "country": "CN",
     "lengthKm": 5.446
+  },
+  {
+    "id": "silverstone",
+    "name": "Silverstone",
+    "country": "GB",
+    "lengthKm": 5.865
   },
   {
     "id": "spa",

@@ -7,8 +7,9 @@ const load = (id: string) => validateTrack(JSON.parse(readFileSync(`public/track
 
 describe('whole library', () => {
   const manifest = JSON.parse(readFileSync('public/tracks/manifest.json', 'utf8')) as { id: string }[];
-  it('has about 30 circuits', () => {
-    expect(manifest.length).toBeGreaterThanOrEqual(25);
+  it('has 33 circuits including Monaco, Silverstone and Albert Park', () => {
+    expect(manifest.length).toBeGreaterThanOrEqual(33);
+    for (const id of ['monaco', 'silverstone', 'albert-park']) expect(manifest.some((m) => m.id === id)).toBe(true);
   });
   it('at least 25 circuits are drivable at the default 10 A4 sheets', () => {
     const infeasible = manifest.filter((m) => !evaluateSize(load(m.id), DEFAULT_SHEETS, 'A4').simplified.loss.feasible).map((m) => m.id);

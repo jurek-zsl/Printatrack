@@ -1,9 +1,9 @@
-export type TrackConfig = { id: string; name: string; country: string; lat: number; lon: number; radiusM: number; realKm: number };
+export type TrackConfig = { id: string; name: string; country: string; lat: number; lon: number; radiusM: number; realKm: number; names?: string; relation?: number };
 export const TRACKS: TrackConfig[] = [
   { id: 'suzuka', name: 'Suzuka', country: 'JP', lat: 34.8431, lon: 136.5408, radiusM: 2500, realKm: 5.807 },
-  { id: 'monaco', name: 'Monaco', country: 'MC', lat: 43.7347, lon: 7.4206, radiusM: 2000, realKm: 3.337 },
+  { id: 'monaco', name: 'Monaco', country: 'MC', lat: 43.7347, lon: 7.4206, radiusM: 2000, realKm: 3.337, relation: 148194 },
   { id: 'spa', name: 'Spa-Francorchamps', country: 'BE', lat: 50.4372, lon: 5.9714, radiusM: 4000, realKm: 7.004 },
-  { id: 'silverstone', name: 'Silverstone', country: 'GB', lat: 52.0786, lon: -1.0169, radiusM: 3000, realKm: 5.891 },
+  { id: 'silverstone', name: 'Silverstone', country: 'GB', lat: 52.0786, lon: -1.0169, radiusM: 3000, realKm: 5.891, relation: 51160 },
   { id: 'monza', name: 'Monza', country: 'IT', lat: 45.6156, lon: 9.2811, radiusM: 3500, realKm: 5.793 },
   { id: "interlagos", name: "Interlagos", country: "BR", lat: -23.7036, lon: -46.6997, radiusM: 2000, realKm: 4.309 },
   { id: "zandvoort", name: "Zandvoort", country: "NL", lat: 52.3888, lon: 4.5409, radiusM: 2000, realKm: 4.259 },
@@ -17,7 +17,7 @@ export const TRACKS: TrackConfig[] = [
   { id: "yas-marina", name: "Yas Marina", country: "AE", lat: 24.4672, lon: 54.6031, radiusM: 2500, realKm: 5.281 },
   { id: "mexico", name: "Hermanos Rodríguez", country: "MX", lat: 19.4042, lon: -99.0907, radiusM: 2000, realKm: 4.304 },
   { id: "montreal", name: "Gilles Villeneuve", country: "CA", lat: 45.5, lon: -73.5228, radiusM: 2500, realKm: 4.361 },
-  { id: "albert-park", name: "Albert Park", country: "AU", lat: -37.8497, lon: 144.968, radiusM: 3000, realKm: 5.278 },
+  { id: "albert-park", name: "Albert Park", country: "AU", lat: -37.8497, lon: 144.968, radiusM: 3000, realKm: 5.278, relation: 280443 },
   { id: "sepang", name: "Sepang", country: "MY", lat: 2.7608, lon: 101.7381, radiusM: 3000, realKm: 5.543 },
   { id: "shanghai", name: "Shanghai", country: "CN", lat: 31.3389, lon: 121.2197, radiusM: 2500, realKm: 5.451 },
   { id: "paul-ricard", name: "Paul Ricard", country: "FR", lat: 43.2506, lon: 5.7919, radiusM: 3000, realKm: 5.842 },
