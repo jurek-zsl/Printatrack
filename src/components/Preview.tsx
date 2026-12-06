@@ -4,7 +4,8 @@ import { sceneToSvg, type Scene } from '@/lib/scene';
 import type { Sheet } from '@/lib/tiler';
 import type { Pt } from '@/lib/types';
 import { startOnStraight } from '@/lib/themes/dress';
-import { makeRoute, CAR_LENGTH_MM, CAR_WIDTH_MM } from '@/lib/car';
+import { makeRoute, cornerSpeedFactor, CAR_LENGTH_MM, CAR_WIDTH_MM } from '@/lib/car';
+import { MIN_RADIUS_MM } from '@/lib/units';
 
 const COLOURS = ['#ff3b1f', '#ffc400', '#19a8ff', '#9be22a'];
 const SPEEDS = [{ label: 'Slow', v: 250 }, { label: 'Cruise', v: 500 }, { label: 'Fast', v: 900 }];
@@ -35,6 +36,9 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
   const [colour, setColour] = useState(COLOURS[0]);
   const [speed, setSpeed] = useState(500);
   const [dist, setDist] = useState(0);
+  const [slowdown, setSlowdown] = useState(true);
+  const slowRef = useRef(true);
+  slowRef.current = slowdown;
   const distRef = useRef(0);
   const speedRef = useRef(speed);
   speedRef.current = speed;
@@ -45,7 +49,8 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
     let raf = 0, last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      distRef.current = (distRef.current + speedRef.current * dt) % route.total;
+      const f = slowRef.current ? cornerSpeedFactor(route.radiusAt(distRef.current + CAR_LENGTH_MM)) : 1; // look a car-length ahead and brake
+      distRef.current = (distRef.current + speedRef.current * f * dt) % route.total;
       setDist(distRef.current);
       raf = requestAnimationFrame(tick);
     };
@@ -54,7 +59,9 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
   }, [driving, route, carOn]);
 
   // Parked: nose just behind the start line, so it sits on the grid.
-  const pose = route ? route.at(driving ? dist : dist - 0) : null;
+  const pose = route ? route.at(dist) : null;
+  const radius = route ? route.radiusAt(dist) : Infinity;
+  const tight = driving && radius < MIN_RADIUS_MM * 0.9;
 
   return (
     <div className="preview">
@@ -70,8 +77,9 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
             </text>
           ))}
           {carOn && pose && (
-            <g data-testid="car" transform={`translate(${pose.x} ${pose.y}) rotate(${pose.angle})`}>
+            <g data-testid="car" data-tight={tight || undefined} transform={`translate(${pose.x} ${pose.y}) rotate(${pose.angle})`}>
               <Car colour={colour} />
+              {tight && <rect x={-CAR_LENGTH_MM / 2 - 4} y={-CAR_WIDTH_MM / 2 - 4} width={CAR_LENGTH_MM + 8} height={CAR_WIDTH_MM + 8} rx={12} fill="none" stroke="#ff2a2a" strokeWidth={2.5} strokeDasharray="6 4" />}
             </g>
           )}
         </svg>
@@ -94,6 +102,7 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
             <button key={c} aria-label={`Car colour ${c}`} className={colour === c ? 'on' : ''} style={{ background: c }} onClick={() => setColour(c)} />
           ))}
         </div>
+        <label className="car-toggle"><input type="checkbox" checked={slowdown} onChange={(e) => setSlowdown(e.target.checked)} /> Slow in corners</label>
         <label className="car-toggle"><input type="checkbox" checked={carOn} onChange={(e) => { setCarOn(e.target.checked); if (!e.target.checked) setDriving(false); }} /> Show car</label>
       </div>
       <p className="preview-cap">Sheet numbers show the order to tape them together · the car is true 1:64 size (about 7 cm)</p>
