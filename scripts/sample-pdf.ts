@@ -1,13 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { evaluateSize } from '../src/lib/budget';
+import { evaluateSize, DEFAULT_SHEETS } from '../src/lib/budget';
 import { buildScene } from '../src/lib/scene';
 import { tile } from '../src/lib/tiler';
 import { exportPdf } from '../src/lib/pdf';
 import { validateTrack } from '../src/lib/library';
 const [id, theme, out] = process.argv.slice(2);
 const track = validateTrack(JSON.parse(readFileSync(`public/tracks/${id}.json`, 'utf8')));
-const ev = evaluateSize(track, 60, 'A4');
+const ev = evaluateSize(track, DEFAULT_SHEETS, 'A4');
 console.log(id, ev.verdict, ev.grid, ev.messages, ev.stats, 'corners dropped', ev.simplified.loss.cornersDropped);
-const scene = buildScene(ev.simplified, theme as 'mono' | 'color', ev.footprint);
+const scene = buildScene(ev.simplified, theme as 'mono' | 'color', ev.footprint, { id: track.id, name: track.name, lengthKm: track.lengthKm });
 const sheets = tile(scene, ev.grid, 'A4');
 exportPdf(scene, sheets, ev.grid, 'A4', { includeBlank: false, title: track.name }).then((b) => writeFileSync(out, b));

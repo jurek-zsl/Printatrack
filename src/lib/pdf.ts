@@ -51,6 +51,19 @@ function text(page: PDFPage, s: string, xMm: number, yTopMm: number, pageH: numb
   page.drawText(s, { x: xMm * K, y: (pageH - yTopMm) * K, size: sizePt, font, color: rgb(0.1, 0.1, 0.1) });
 }
 
+/** White pill sized to its text. Position in mm (left edge, baseline from top); everything else in pt. */
+function pill(page: PDFPage, s: string, xMm: number, baseMm: number, pageH: number, font: PDFFont, size: number, border?: [number, number, number]) {
+  const padX = 4, padY = 3.5;
+  const w = font.widthOfTextAtSize(s, size);
+  const x = xMm * K, y = (pageH - baseMm) * K;
+  page.drawRectangle({
+    x: x - padX, y: y - padY - size * 0.22, width: w + padX * 2, height: size + padY * 2,
+    color: rgb(1, 1, 1), opacity: 0.92, ...(border ? { borderColor: rgb(...border), borderWidth: 1 } : {}),
+  });
+  page.drawText(s, { x, y, size, font, color: rgb(0.1, 0.1, 0.1) });
+  return w / K; // width in mm
+}
+
 function instructionPage(doc: PDFDocument, paper: PaperId, grid: Grid, sheets: Sheet[], title: string, bold: PDFFont, font: PDFFont) {
   const { w, h } = PAPER[paper];
   const page = doc.addPage([w * K, h * K]);
@@ -101,16 +114,11 @@ export async function exportPdf(
       });
     }
     // label (outside the 6 mm printer margin) and footer, kept inside the overlap strips
-    const label = sh.label;
-    const lw = bold.widthOfTextAtSize(label, 10);
-    page.drawRectangle({ x: (sh.labelPos[0] - 2) * K, y: (sh.pageH - sh.labelPos[1] - 2) * K, width: lw + 4 * K, height: 14, color: rgb(1, 1, 1), opacity: 0.85 });
-    text(page, label, sh.labelPos[0], sh.labelPos[1], sh.pageH, bold, 10);
-    const footY = sh.pageH - OVERLAP_MM - 6;
-    const bw = bold.widthOfTextAtSize(BADGE_TEXT, 9);
-    const bx = sh.pageW - OVERLAP_MM - 6 - bw / K - 3;
-    page.drawRectangle({ x: (bx - 2) * K, y: (sh.pageH - footY - 2.5) * K, width: bw + 4 * K, height: 11, color: rgb(1, 1, 1), borderColor: rgb(0.84, 0.16, 0.16), borderWidth: 1 });
-    text(page, BADGE_TEXT, bx, footY, sh.pageH, bold, 9);
-    text(page, OSM_TEXT, OVERLAP_MM + 6, footY, sh.pageH, font, 7);
+    pill(page, sh.label, sh.labelPos[0] + 2, sh.labelPos[1] + 4, sh.pageH, bold, 10);
+    const footY = sh.pageH - OVERLAP_MM - 4.5; // clear of the dashed cut line
+    const bw = bold.widthOfTextAtSize(BADGE_TEXT, 9) / K;
+    pill(page, BADGE_TEXT, sh.pageW - OVERLAP_MM - 6 - bw - 2, footY, sh.pageH, bold, 9, [0.84, 0.16, 0.16]);
+    pill(page, OSM_TEXT, OVERLAP_MM + 6, footY, sh.pageH, font, 7);
   }
   return doc.save();
 }
