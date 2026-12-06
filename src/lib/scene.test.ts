@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { buildScene, sceneToSvg } from './scene';
+import { simplifyTrack } from './simplify';
+import { ROAD_WIDTH_MM } from './units';
+import type { Pt, Track } from './types';
+
+const mk = (centerline: Pt[]): Track => ({ id: 't', name: 't', country: 'XX', lengthKm: 1, centerline, closed: true, crossings: [] });
+const ellipse = (a: number, b: number, n = 200): Pt[] =>
+  Array.from({ length: n }, (_, i) => [a * Math.cos((2 * Math.PI * i) / n), b * Math.sin((2 * Math.PI * i) / n)] as Pt);
+const figure8 = (a: number, n = 400): Pt[] =>
+  Array.from({ length: n }, (_, i) => {
+    const t = (2 * Math.PI * i) / n, d = 1 + Math.sin(t) ** 2;
+    return [(a * Math.cos(t)) / d, (a * Math.sin(t) * Math.cos(t)) / d] as Pt;
+  });
+const FP = { w: 1100, h: 800 };
+const oval = () => simplifyTrack(mk(ellipse(1000, 800)), FP.w, FP.h);
+
+describe('scene', () => {
+  it('edge vertices sit half a road width from the centerline', () => {
+    const s = oval();
+    const scene = buildScene(s, 'mono', FP);
+    const edges = scene.layers.find((l) => l.id === 'edges')!;
+    for (const path of edges.paths) {
+      for (const p of path) {
+        const d = Math.min(...s.centerline.map((c) => Math.hypot(c[0] - p[0], c[1] - p[1])));
+        expect(d).toBeGreaterThan(ROAD_WIDTH_MM / 2 - 2);
+        expect(d).toBeLessThan(ROAD_WIDTH_MM / 2 + 1);
+      }
+    }
+  });
+  it('mono has no fills except the white background', () => {
+    const scene = buildScene(oval(), 'mono', FP);
+    expect(scene.layers.filter((l) => l.kind === 'fill' && l.color.toLowerCase() !== '#ffffff')).toHaveLength(0);
+  });
+  it('color has curbs and grass', () => {
+    const scene = buildScene(simplifyTrack(mk(ellipse(1000, 300)), FP.w, FP.h), 'color', FP);
+    expect(scene.layers.some((l) => l.id === 'curbs' && l.paths.length > 0)).toBe(true);
+    expect(scene.layers.some((l) => l.id === 'background')).toBe(true);
+  });
+  it('self-crossing track keeps a full road for both passes', () => {
+    const s = simplifyTrack(mk(figure8(1000)), FP.w, FP.h);
+    const road = buildScene(s, 'color', FP).layers.find((l) => l.id === 'road')!;
+    expect(s.crossings).toHaveLength(1);
+    expect(road.paths[0]).toHaveLength(s.centerline.length);
+  });
+  it('sceneToSvg is well-formed with a mm viewBox', () => {
+    const svg = sceneToSvg(buildScene(oval(), 'color', FP));
+    expect(svg.startsWith('<svg')).toBe(true);
+    expect(svg).toContain('viewBox="0 0 1100 800"');
+    expect(svg.endsWith('</svg>')).toBe(true);
+    expect((svg.match(/<path/g) ?? []).length).toBeGreaterThan(3);
+  });
+});

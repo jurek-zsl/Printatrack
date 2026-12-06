@@ -75,3 +75,31 @@ export function bounds(pts: Pt[]) {
   }
   return { minX, minY, maxX, maxY };
 }
+
+/** Offset a closed polyline by d (positive = left of travel). Same point count. */
+export function offsetClosed(pts: Pt[], d: number): Pt[] {
+  const n = pts.length;
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    const tx = b[0] - a[0], ty = b[1] - a[1];
+    const l = Math.hypot(tx, ty) || 1;
+    return [p[0] - (ty / l) * d, p[1] + (tx / l) * d] as Pt;
+  });
+}
+
+/** Index ranges (as index lists) of consecutive points whose local radius is below maxRadius. */
+export function cornerRuns(pts: Pt[], maxRadius: number): number[][] {
+  const n = pts.length;
+  const tight = pts.map((_, i) => radiusAt(pts[(i - 1 + n) % n], pts[i], pts[(i + 1) % n]) < maxRadius);
+  const start = tight.findIndex((t) => !t);
+  if (start === -1) return [Array.from({ length: n }, (_, i) => i)];
+  const runs: number[][] = [];
+  let cur: number[] = [];
+  for (let k = 1; k <= n; k++) {
+    const i = (start + k) % n;
+    if (tight[i]) cur.push(i);
+    else if (cur.length) { runs.push(cur); cur = []; }
+  }
+  if (cur.length) runs.push(cur);
+  return runs.filter((r) => r.length >= 3);
+}
