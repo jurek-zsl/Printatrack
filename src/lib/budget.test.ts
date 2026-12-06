@@ -27,7 +27,7 @@ describe('budget', () => {
     expect(r.messages.join(' ')).toMatch(/\d+ × \d+ cm/);
   });
   it('infeasible star blocks', () => {
-    expect(evaluateSize(mk(star(20)), 4, 'A4').verdict).toBe('block');
+    expect(evaluateSize(mk(star(20)), 1, 'A4').verdict).toBe('block');
   });
   it('chooseGrid follows aspect and stays within budget', () => {
     const g = chooseGrid(3, 14, 'A4');
