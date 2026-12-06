@@ -43,7 +43,7 @@ A 1:64 car is about 7 cm long and 3 cm wide. A real F1 track is about 13 m wide,
 
 ## Constraints
 
-- Home printers can't print the outer ~5–6 mm of a page. Overlap tabs must be wider than that (default 12 mm).
+- Home printers can't print the outer ~5–6 mm of a page. Sheets must overlap by more than that (default 18 mm, trimmed at 10 mm).
 - Paper sizes: A4, A3, US Letter (tabloid optional later).
 - Print must be at 100% scale; the PDF carries a ruler/scale check box and the UI warns "do not Fit to page".
 - Circuit data from OpenStreetMap (ODbL): attribution required in the app and in the PDF footer.
@@ -75,7 +75,7 @@ Next.js (App Router, TypeScript) as a static-first site on Vercel. No database i
    - *Ink-Saver:* line art, minimal fills, kid-colourable surroundings.
    - *Full Color:* asphalt, red/white curbs, grass, gravel traps, grandstands, pit lane.
    - *Poster/Blueprint:* minimal, framing-friendly.
-5. **Tiler.** Splits the scene over a sheet grid with 12 mm overlap tabs, cut guides, sheet numbers, and an assembly map on the first page. Respects printer margins.
+5. **Tiler.** Splits the scene over a sheet grid with 18 mm overlaps, trim guides on the left and top edges, sheet numbers, and an assembly map on the first page. Respects printer margins.
 6. **PDF export.** Generated in the browser (pdf-lib or equivalent; builder to choose). The badge and OSM attribution are placed on every sheet footer or tab area so they survive cutting.
 
 ### UI (v1)
@@ -100,7 +100,7 @@ A small "Printed with Printatrack" badge, bottom corner of each sheet, in a plac
 - Hard block for impossible sizes rather than warn-only.
 - Browser-only PDF generation; no accounts.
 - Drawing/import and the bridge helper deferred to after v1.
-- Overlap tab 12 mm default.
+- 18 mm overlap; trim the left and top edge at 10 mm and lay each sheet over its neighbour.
 - Next.js on Vercel.
 
 ## Left to the builder

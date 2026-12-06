@@ -11,7 +11,7 @@ Real circuits can't be printed at true scale (Spa would be ~110 m of floor at 1:
 1. **Fixed road width** (50 mm) that fits 1:64 cars.
 2. **Simplifier** works the way you'd draw a track with a pen: it keeps only the corners that matter, then rounds every corner with a proper arc (so the minimum bend radius holds by construction). Corners that can't fit are dropped, hairpins are split into two gentler turns, and crossings are protected. If a circuit is too fiddly it tries progressively tighter bends before giving up, and the app says so.
 3. **Size budget** defaults to about **10 A4 sheets** (a floor mat nobody minds printing). A collapsed **Advanced size** panel allows 1–60 sheets, with warnings computed from the real result (under 6 sheets: heavily simplified; over 30: huge; tight bends; roads overlapping), and a hard block when a size can't work.
-4. **Tiler** splits the mat into numbered sheets with 12 mm overlaps, cut guides and an assembly map (blank sheets are skipped).
+4. **Tiler** splits the mat into numbered sheets with 18 mm overlaps, trim guides and an assembly map (blank sheets are skipped).
 5. **PDF export** (pdf-lib) adds a print-at-100% instruction page with a 50 mm scale-check box, and a *Printed with Printatrack* badge plus OSM attribution on every sheet.
 
 Themes: **Full color** (asphalt, red/white curbs, gravel, grass) and **Ink saver** (black line art).

@@ -1,4 +1,4 @@
-import { OVERLAP_MM, PRINTER_MARGIN_MM } from './units';
+import { TRIM_MM } from './units';
 import type { Pt } from './types';
 
 export type Size = { w: number; h: number };
@@ -8,8 +8,8 @@ export type PillPos = { x: number; y: number };
 
 /** Road, edge lines, curbs and gravel reach about this far from the centreline. */
 export const ROAD_CLEARANCE_MM = 32;
-const TOP_LEFT_INSET = PRINTER_MARGIN_MM + 3;
-const FAR_INSET = OVERLAP_MM + 3; // keep bottom/right pills above the dashed cut guide
+const TOP_LEFT_INSET = TRIM_MM + 3; // clear of the trim line, so the pill survives cutting
+const FAR_INSET = TRIM_MM + 3; // the neighbour overlays only the last few mm, but stay well inside
 
 function distPointRect(px: number, py: number, r: Rect): number {
   const dx = Math.max(r.x - px, 0, px - (r.x + r.w));

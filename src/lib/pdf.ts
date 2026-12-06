@@ -74,7 +74,7 @@ function instructionPage(doc: PDFDocument, paper: PaperId, grid: Grid, sheets: S
   const page = doc.addPage([w * K, h * K]);
   text(page, title, 15, 22, h, bold, 20);
   text(page, 'Print every page at 100% scale. Do NOT choose "Fit to page".', 15, 34, h, bold, 12);
-  text(page, 'Cut along the dashed lines, butt each sheet to its neighbour, tape on the back.', 15, 42, h, font, 10);
+  text(page, 'Trim each sheet along its dashed line(s), then lay it over its neighbour\'s edge and tape.', 15, 42, h, font, 10);
   text(page, 'Check scale: this box must measure 50 mm.', 15, 52, h, font, 10);
   page.drawRectangle({ x: 15 * K, y: (h - 60 - 50) * K, width: 50 * K, height: 50 * K, borderColor: rgb(0, 0, 0), borderWidth: 1 });
   const map = assemblyMap(sheets, grid);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tile, assemblyMap } from './tiler';
 import { gridFootprintMm, type Grid } from './budget';
-import { OVERLAP_MM, PAPER, PRINTER_MARGIN_MM } from './units';
+import { OVERLAP_MM, PAPER, TRIM_MM } from './units';
 import type { Scene } from './scene';
 
 const grid: Grid = { cols: 4, rows: 3, orientation: 'landscape' };
@@ -45,11 +45,12 @@ describe('tiler', () => {
       }
     }
   });
-  it('label sits outside the printer margin', () => {
-    for (const sh of tile(everywhere, grid, 'A4')) {
-      expect(sh.labelPos[0]).toBeGreaterThan(PRINTER_MARGIN_MM);
-      expect(sh.labelPos[1]).toBeGreaterThan(PRINTER_MARGIN_MM);
-    }
+  it('trim guides sit on the left and top of sheets that have a neighbour there', () => {
+    const s = tile(everywhere, grid, 'A4'); // 4 cols x 3 rows
+    expect(s[0].cutGuides).toHaveLength(0); // top-left sheet: nothing to trim
+    expect(s[1].cutGuides).toEqual([[[TRIM_MM, 0], [TRIM_MM, s[1].pageH]]]); // left neighbour only
+    expect(s[4].cutGuides).toEqual([[[0, TRIM_MM], [s[4].pageW, TRIM_MM]]]); // top neighbour only
+    expect(s[5].cutGuides).toHaveLength(2);
   });
   it('labels are numbered "i / n · R# C#"', () => {
     expect(tile(everywhere, grid, 'A4')[5].label).toBe('6 / 12 · R2 C2');
