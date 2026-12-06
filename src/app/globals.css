@@ -1,0 +1,25 @@
+:root { --ink:#1d3557; --red:#e63946; --sun:#ffd166; --grass:#7bc96f; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: ui-rounded, "Nunito", system-ui, sans-serif; color: var(--ink); background:#fff8e7; }
+header { background: var(--red); color:#fff; padding: 18px 24px; border-bottom: 8px solid var(--sun); }
+header h1 { margin:0; font-size: 32px; letter-spacing: .5px; }
+header p { margin:4px 0 0; opacity:.95; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; display:grid; gap:20px; grid-template-columns: 300px 1fr; }
+@media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+.panel { background:#fff; border:3px solid var(--ink); border-radius:18px; padding:16px; display:grid; gap:14px; align-content:start; }
+h2 { margin:0; font-size:16px; text-transform:uppercase; letter-spacing:1px; }
+select, input[type=range] { width:100%; font: inherit; padding:8px; border-radius:10px; border:2px solid var(--ink); }
+.themes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.themes button { font: inherit; padding:10px; border:3px solid var(--ink); border-radius:12px; background:#fff; cursor:pointer; font-weight:700; }
+.themes button.on { background: var(--sun); }
+button.big { font: inherit; font-weight:800; font-size:18px; padding:14px; border-radius:14px; border:3px solid var(--ink); background: var(--grass); color: var(--ink); cursor:pointer; box-shadow:0 4px 0 var(--ink); }
+button.big.warn { background: var(--sun); }
+button.big:disabled { background:#ddd; cursor:not-allowed; box-shadow:none; }
+button.link { background:none; border:0; font:inherit; font-weight:700; cursor:pointer; padding:0; text-align:left; color:var(--ink); text-decoration:underline; }
+.preview { position:relative; border:3px solid var(--ink); border-radius:18px; overflow:hidden; background:#fff; }
+.grid-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.warning { background:#fff3cd; border:2px solid #e0a800; border-radius:10px; padding:8px; margin:0; font-size:14px; }
+.muted { margin:0; opacity:.75; font-size:14px; }
+.checklist { margin:0; padding-left:20px; font-size:14px; display:grid; gap:4px; }
+footer { text-align:center; padding:16px; font-size:12px; opacity:.7; }
+.advanced-body { display:grid; gap:10px; margin-top:10px; }
