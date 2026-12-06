@@ -3,6 +3,7 @@ import { monoLayers } from './themes/mono';
 import type { Meta } from './themes/dress';
 import type { SimplifyResult } from './simplify';
 import type { Pt, ThemeId } from './types';
+import { ROAD_WIDTH_MM } from './units';
 
 export type TextItem = { x: number; y: number; s: string; size: number };
 export type Layer = {
@@ -15,12 +16,31 @@ export type Layer = {
   closed?: boolean;
   texts?: TextItem[]; // for kind 'text' (centred on x,y; size in mm)
 };
-export type Scene = { w: number; h: number; layers: Layer[] };
+export type Scene = { w: number; h: number; roadWidthMm: number; layers: Layer[] };
 
-export function buildScene(s: SimplifyResult, theme: ThemeId, footprint: { w: number; h: number }, meta?: Meta): Scene {
+function scaleLayer(l: Layer, k: number): Layer {
+  return {
+    ...l,
+    paths: l.paths.map((p) => p.map((q) => [q[0] * k, q[1] * k] as Pt)),
+    ...(l.widthMm !== undefined ? { widthMm: l.widthMm * k } : {}),
+    ...(l.dash ? { dash: [l.dash[0] * k, l.dash[1] * k] as [number, number] } : {}),
+    ...(l.texts ? { texts: l.texts.map((t) => ({ ...t, x: t.x * k, y: t.y * k, size: t.size * k })) } : {}),
+  };
+}
+
+/**
+ * `s` is simplified on a virtual mat where the road is the 50 mm reference width, so the whole scene is dressed at that
+ * size and then scaled uniformly to `roadWidthMm`. A wider road is therefore the same track on a smaller virtual mat.
+ */
+export function buildScene(s: SimplifyResult, theme: ThemeId, footprint: { w: number; h: number }, meta?: Meta, roadWidthMm = ROAD_WIDTH_MM): Scene {
   const m = meta ?? { id: 'track', name: '', lengthKm: 0 };
-  const layers = theme === 'mono' ? monoLayers(s, footprint, m) : colorLayers(s, footprint, m);
-  return { w: footprint.w, h: footprint.h, layers };
+  const k = roadWidthMm / ROAD_WIDTH_MM;
+  const vfp = { w: footprint.w / k, h: footprint.h / k };
+  // A blocked size can leave a degenerate track; show an empty mat rather than crash the dressing code.
+  const layers: Layer[] = s.centerline.length < 8
+    ? [{ id: 'background', kind: 'fill', paths: [[[0, 0], [vfp.w, 0], [vfp.w, vfp.h], [0, vfp.h]]], color: theme === 'mono' ? '#ffffff' : '#6bbf63' }]
+    : theme === 'mono' ? monoLayers(s, vfp, m) : colorLayers(s, vfp, m);
+  return { w: footprint.w, h: footprint.h, roadWidthMm, layers: k === 1 ? layers : layers.map((l) => scaleLayer(l, k)) };
 }
 
 const f = (n: number) => Math.round(n * 100) / 100;

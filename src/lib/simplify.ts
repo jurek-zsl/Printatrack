@@ -23,7 +23,7 @@ const FIT_MARGIN_MM = ROAD_WIDTH_MM / 2 + 16; // room for curbs, gravel and corn
 const REAL_CROSSING_FRAC = 0.1; // an overpass joins parts of the track far apart along its length
 const STEP_MM = 8;
 const DP_EPS_MM = 12; // coarse starting detail: bigger = fewer, longer edges = more hand-drawn
-const MIN_LENGTH_MM = 1000;
+const MIN_LENGTH_MM = 600; // of 50 mm-road track: below this it is not a circuit
 const CORNER_RADIUS_MM = 400;
 
 /** Uniformly scale and centre pts so they fit the footprint minus half a road width on each side. */

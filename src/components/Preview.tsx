@@ -29,8 +29,14 @@ function Car({ colour }: { colour: string }) {
   );
 }
 
-export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: Sheet[]; centerline?: Pt[] }) {
-  const route = useMemo(() => (centerline && centerline.length > 3 ? makeRoute(startOnStraight(centerline).path) : null), [centerline]);
+/** `centerline` is in virtual mm (road = 50 mm); `scale` converts it to the scene's real mm. */
+export function Preview({ scene, sheets, centerline, scale = 1 }: { scene: Scene; sheets: Sheet[]; centerline?: Pt[]; scale?: number }) {
+  const route = useMemo(
+    () => (centerline && centerline.length > 3 ? makeRoute(startOnStraight(centerline).path.map((p) => [p[0] * scale, p[1] * scale] as Pt)) : null),
+    [centerline, scale],
+  );
+  const carFits = scene.roadWidthMm >= CAR_WIDTH_MM + 4;
+  const lanes = Math.max(1, Math.floor(scene.roadWidthMm / (CAR_WIDTH_MM + 6)));
   const [driving, setDriving] = useState(false);
   const [carOn, setCarOn] = useState(true);
   const [colour, setColour] = useState(COLOURS[0]);
@@ -61,7 +67,7 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
   // Parked: nose just behind the start line, so it sits on the grid.
   const pose = route ? route.at(dist) : null;
   const radius = route ? route.radiusAt(dist) : Infinity;
-  const tight = driving && radius < MIN_RADIUS_MM * 0.9;
+  const tight = driving && radius < MIN_RADIUS_MM * 0.9; // a real car's turning limit, so it does not scale with the road
 
   return (
     <div className="preview">
@@ -86,6 +92,7 @@ export function Preview({ scene, sheets, centerline }: { scene: Scene; sheets: S
       </div>
       <div className="car-bar">
         <span className="car-label">1:64 test car</span>
+        <span className="car-fit" data-fits={carFits || undefined}>{carFits ? `${lanes} ${lanes === 1 ? 'car' : 'cars'} wide` : 'road too narrow for a car'}</span>
         <button className={`car-btn${driving ? ' on' : ''}`} disabled={!route || !carOn} onClick={() => setDriving((d) => !d)}>
           {driving ? 'Pause' : 'Drive'}
         </button>

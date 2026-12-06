@@ -1,6 +1,6 @@
 import { bounds } from './geometry';
 import { simplifyTrack, type SimplifyResult } from './simplify';
-import { MIN_RADIUS_MM, OVERLAP_MM, PAPER } from './units';
+import { MIN_RADIUS_MM, OVERLAP_MM, PAPER, ROAD_WIDTH_MM } from './units';
 import type { PaperId, Track } from './types';
 
 export type Grid = { cols: number; rows: number; orientation: 'portrait' | 'landscape' };
@@ -33,7 +33,12 @@ export function chooseGrid(aspect: number, sheets: number, paper: PaperId): Grid
   return best;
 }
 
+/** A 1:64 car is about 30 mm wide; a road narrower than this is wall art, not a track you can drive. */
+export const MIN_DRIVABLE_ROAD_MM = 36;
+
 export type SizeEvaluation = {
+  roadWidthMm: number;
+  scale: number; // roadWidthMm / 50: simplified is in virtual mm (road = 50), multiply by this for real mm
   verdict: 'ok' | 'warn' | 'block';
   grid: Grid;
   footprint: { w: number; h: number };
@@ -42,12 +47,13 @@ export type SizeEvaluation = {
   simplified: SimplifyResult;
 };
 
-export function evaluateSize(track: Track, sheets: number, paper: PaperId): SizeEvaluation {
+export function evaluateSize(track: Track, sheets: number, paper: PaperId, roadWidthMm = ROAD_WIDTH_MM): SizeEvaluation {
+  const k = roadWidthMm / ROAD_WIDTH_MM;
   const b = bounds(track.centerline);
   const aspect = (b.maxX - b.minX) / Math.max(b.maxY - b.minY, 1e-9);
   const grid = chooseGrid(aspect, sheets, paper);
   const footprint = gridFootprintMm(grid, paper);
-  const simplified = simplifyTrack(track, footprint.w, footprint.h);
+  const simplified = simplifyTrack(track, footprint.w / k, footprint.h / k);
   const used = grid.cols * grid.rows;
   const floorCm: [number, number] = [Math.round(footprint.w / 10), Math.round(footprint.h / 10)];
   const seams = (grid.cols - 1) * grid.rows + (grid.rows - 1) * grid.cols;
@@ -60,13 +66,13 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId): Size
     verdict = 'block';
     messages.push(
       loss.reason === 'radius'
-        ? `Too small to drive: even after simplifying, the tightest bend is ${Math.round(loss.tightestRadiusMm)} mm and toy cars need at least ${MIN_RADIUS_MM} mm. Add sheets.`
-        : `Too short to be a track: only ${Math.round(loss.lengthMm)} mm of road fits. Add sheets.`,
+        ? `Too small to drive: even after simplifying, the tightest bend is ${Math.round(loss.tightestRadiusMm * k)} mm and toy cars need at least ${Math.round(MIN_RADIUS_MM * k)} mm. Add sheets or use a thinner road.`
+        : `Too short to be a track: only ${Math.round(loss.lengthMm * k)} mm of road fits. Add sheets or use a thinner road.`,
     );
-  } else if (sheets < SMALL_BELOW) {
+  } else if (used / (k * k) < SMALL_BELOW) {
     verdict = 'warn';
     messages.push(
-      `Small (${used} sheets): ${loss.cornersDropped} corner(s) were dropped or merged, so it will look less like the real circuit. About ${DEFAULT_SHEETS} sheets keeps the recognisable shape.`,
+      `Small for this road width (${used} sheets, like ${Math.max(1, Math.round(used / (k * k)))} at 1-car width): ${loss.cornersDropped} corner(s) were dropped or merged, so it will look less like the real circuit. A thinner road or more sheets keeps the recognisable shape.`,
     );
   } else if (sheets > HUGE_ABOVE) {
     verdict = 'warn';
@@ -76,11 +82,11 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId): Size
   }
   if (loss.feasible && (loss.radiusFloorMm ?? MIN_RADIUS_MM) < MIN_RADIUS_MM - 0.5) {
     if (verdict === 'ok') verdict = 'warn';
-    messages.push(`Tight bends: to fit this circuit at this size some corners are as sharp as ${Math.round(loss.tightestRadiusMm)} mm. Cars will need a gentle push there; more sheets gives gentler corners.`);
+    messages.push(`Tight bends: to fit this circuit at this size some corners are as sharp as ${Math.round(loss.tightestRadiusMm * k)} mm. Cars will need a gentle push there; more sheets gives gentler corners.`);
   }
   if (loss.feasible && loss.overlapMm > 60) {
     if (verdict === 'ok') verdict = 'warn';
-    messages.push(`In places the road runs closer to itself than one road width (about ${Math.round(loss.overlapMm / 10)} cm of road overlaps). More sheets would separate it.`);
+    messages.push(`In places the road runs closer to itself than one road width (about ${Math.round((loss.overlapMm * k) / 10)} cm of road overlaps). More sheets would separate it.`);
   }
   if (simplified.crossingsBefore > simplified.crossings.length && verdict === 'ok') {
     verdict = 'warn';
@@ -88,5 +94,9 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId): Size
   if (simplified.crossingsBefore > simplified.crossings.length) {
     messages.push(`This circuit crosses itself (${simplified.crossingsBefore}×) but the crossing is lost at this size; the shape is simplified into a loop. The bridge helper is planned for a later version.`);
   }
-  return { verdict, grid, footprint, messages, stats: { sheets: used, floorCm, tapingMinutes }, simplified };
+  if (roadWidthMm < MIN_DRIVABLE_ROAD_MM) {
+    if (verdict === 'ok') verdict = 'warn';
+    messages.push(`Road is ${Math.round(roadWidthMm)} mm: narrower than a 1:64 car (about 30 mm), so this is wall art, not a track to drive on.`);
+  }
+  return { roadWidthMm, scale: k, verdict, grid, footprint, messages, stats: { sheets: used, floorCm, tapingMinutes }, simplified };
 }

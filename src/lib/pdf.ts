@@ -126,7 +126,7 @@ export async function exportPdf(
       badge: pillSize(BADGE_TEXT, bold, 9),
       credit: pillSize(OSM_TEXT, font, 7),
     };
-    const pos = placePills(sh.pageW, sh.pageH, local, sizes);
+    const pos = placePills(sh.pageW, sh.pageH, local, sizes, scene.roadWidthMm / 2 + 7);
     pill(page, sh.label, pos.label.x, pos.label.y, sh.pageH, bold, 10);
     pill(page, BADGE_TEXT, pos.badge.x, pos.badge.y, sh.pageH, bold, 9, [0.84, 0.16, 0.16]);
     pill(page, OSM_TEXT, pos.credit.x, pos.credit.y, sh.pageH, font, 7);

@@ -39,7 +39,7 @@ const overlap = (a: Rect, b: Rect) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || 
  * Choose a corner for the sheet label, the "Printed with" badge and the map credit so they sit on grass, not road.
  * `road` is the track centreline in page-local mm. Each pill tries its preferred corner first.
  */
-export function placePills(pageW: number, pageH: number, road: Pt[], sizes: PillSizes): Record<keyof PillSizes, PillPos> {
+export function placePills(pageW: number, pageH: number, road: Pt[], sizes: PillSizes, clearance = ROAD_CLEARANCE_MM): Record<keyof PillSizes, PillPos> {
   const corners = (s: Size): Record<'TL' | 'TR' | 'BL' | 'BR', PillPos> => ({
     TL: { x: TOP_LEFT_INSET, y: TOP_LEFT_INSET },
     TR: { x: pageW - FAR_INSET - s.w, y: TOP_LEFT_INSET },
@@ -61,7 +61,7 @@ export function placePills(pageW: number, pageH: number, road: Pt[], sizes: Pill
       const rect = { ...pos, ...s };
       if (placed.some((p) => overlap(p, rect))) continue;
       const d = road.length ? distToPath(rect, road) : Infinity;
-      if (d >= ROAD_CLEARANCE_MM) { best = pos; break; }
+      if (d >= clearance) { best = pos; break; }
       if (d > bestD) { best = pos; bestD = d; }
     }
     best ??= c[order[key][0]];

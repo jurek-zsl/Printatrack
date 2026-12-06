@@ -112,3 +112,10 @@ footer b { color: var(--text); font-family: var(--display); letter-spacing: 1px;
 .car-swatches button.on { border-color: #fff; }
 .car-toggle { margin-left: 0; margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); cursor: pointer; }
 .car-toggle:last-child { margin-left: auto; }
+
+.car-fit { font: 600 11px var(--display); text-transform: uppercase; letter-spacing: 2px; color: var(--amber); }
+.car-fit[data-fits] { color: var(--green); }
+.lane-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lane-chips button { background: var(--panel-2); color: var(--dim); border: 1px solid var(--line); padding: 7px 10px; font: 700 12px var(--display); text-transform: uppercase; letter-spacing: 1.5px; cursor: pointer; }
+.lane-chips button.on { background: var(--red); border-color: var(--red); color: #fff; }
+.lane-chips button:not(.on):hover { color: var(--text); }

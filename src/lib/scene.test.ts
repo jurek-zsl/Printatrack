@@ -51,4 +51,27 @@ describe('scene', () => {
     expect(svg.endsWith('</svg>')).toBe(true);
     expect((svg.match(/<path/g) ?? []).length).toBeGreaterThan(3);
   });
+  it('roadWidthMm scales the whole scene uniformly: road, edge offsets and text', () => {
+    const s = oval();
+    const base = buildScene(s, 'color', FP, { id: 't', name: 'Test', lengthKm: 1 });
+    const wide = buildScene(s, 'color', { w: FP.w * 2, h: FP.h * 2 }, { id: 't', name: 'Test', lengthKm: 1 }, ROAD_WIDTH_MM * 2);
+    expect(wide.roadWidthMm).toBe(100);
+    expect(wide.w).toBe(FP.w * 2);
+    expect(wide.layers.find((l) => l.id === 'road')!.widthMm).toBe(100);
+    const a = base.layers.find((l) => l.id === 'road')!.paths[0][5];
+    const b = wide.layers.find((l) => l.id === 'road')!.paths[0][5];
+    expect(b[0]).toBeCloseTo(a[0] * 2); expect(b[1]).toBeCloseTo(a[1] * 2);
+    const ta = base.layers.find((l) => l.id === 'title')?.texts?.[0], tb = wide.layers.find((l) => l.id === 'title')?.texts?.[0];
+    if (ta && tb) expect(tb.size).toBeCloseTo(ta.size * 2);
+  });
+  it('a blocked, degenerate track still builds a scene instead of crashing', () => {
+    const s = oval();
+    for (const centerline of [[], [[0, 0]] as Pt[], [[0, 0], [10, 0], [10, 10]] as Pt[]]) {
+      for (const theme of ['color', 'mono'] as const) {
+        const sc = buildScene({ ...s, centerline }, theme, FP, { id: 't', name: 'T', lengthKm: 1 });
+        expect(sc.w).toBe(FP.w);
+        expect(sc.layers.length).toBeGreaterThan(0);
+      }
+    }
+  });
 });

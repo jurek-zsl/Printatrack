@@ -2,16 +2,26 @@
 import { useState } from 'react';
 import type { PaperId } from '@/lib/types';
 
+export const ROAD_PRESETS = [
+  { label: 'Thin · art', mm: 20 },
+  { label: '1 car', mm: 50 },
+  { label: '2 lanes', mm: 90 },
+  { label: '3 lanes', mm: 130 },
+  { label: '5 lanes', mm: 210 },
+] as const;
+
 type Props = {
   sheets: number;
   paper: PaperId;
   footprintCm: [number, number];
   messages: string[];
+  roadWidthMm?: number;
+  onRoadWidth?: (mm: number) => void;
   onChange: (sheets: number, paper: PaperId) => void;
   onOpenChange?: (open: boolean) => void;
 };
 
-export function AdvancedSize({ sheets, paper, footprintCm, messages, onChange, onOpenChange }: Props) {
+export function AdvancedSize({ sheets, paper, footprintCm, messages, roadWidthMm = 50, onRoadWidth, onChange, onOpenChange }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div className="advanced">
@@ -33,6 +43,19 @@ export function AdvancedSize({ sheets, paper, footprintCm, messages, onChange, o
               <option value="Letter">US Letter</option>
             </select></span>
           </label>
+          {onRoadWidth && (
+            <div className="road-width">
+              <label>
+                <span>Road width <b>{roadWidthMm} mm</b></span>
+                <input type="range" min={15} max={250} step={5} value={roadWidthMm} onChange={(e) => onRoadWidth(Number(e.target.value))} aria-label="Road width" />
+              </label>
+              <div className="lane-chips" role="group" aria-label="Road width presets">
+                {ROAD_PRESETS.map((r) => (
+                  <button key={r.mm} type="button" className={roadWidthMm === r.mm ? 'on' : ''} onClick={() => onRoadWidth(r.mm)}>{r.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {messages.map((m) => (<p key={m} className="caution"><b>Caution</b>{m}</p>))}
         </div>
       )}

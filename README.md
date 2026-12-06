@@ -8,11 +8,12 @@ Everything runs in the browser: no server, no accounts, nothing uploaded.
 
 Real circuits can't be printed at true scale (Spa would be ~110 m of floor at 1:64), so Printatrack makes them **toy-sized**:
 
-1. **Fixed road width** (50 mm) that fits 1:64 cars.
+1. **Road width** defaults to 50 mm, which fits one 1:64 car (about 30 mm wide).
 2. **Simplifier** works the way you'd draw a track with a pen: it keeps only the corners that matter, then rounds every corner with a proper arc (so the minimum bend radius holds by construction). Corners that can't fit are dropped, hairpins are split into two gentler turns, and crossings are protected. If a circuit is too fiddly it tries progressively tighter bends before giving up, and the app says so.
 3. **Size budget** defaults to about **10 A4 sheets** (a floor mat nobody minds printing). A collapsed **Advanced size** panel allows 1–60 sheets, with warnings computed from the real result (under 6 sheets: heavily simplified; over 30: huge; tight bends; roads overlapping), and a hard block when a size can't work.
-4. **Tiler** splits the mat into numbered sheets with 18 mm overlaps, trim guides and an assembly map (blank sheets are skipped).
-5. **PDF export** (pdf-lib) adds a print-at-100% instruction page with a 50 mm scale-check box, and a *Printed with Printatrack* badge plus OSM attribution on every sheet.
+4. **Road width** (Advanced size): presets from a thin 20 mm art road to 5 lanes (210 mm). The track is simplified at the 50 mm reference width on a virtual mat sized for the chosen width, then scaled uniformly, so a thin road keeps more of the circuit and a wide road simplifies more. Roads under 36 mm warn that a 1:64 car does not fit.
+5. **Tiler** splits the mat into numbered sheets with 18 mm overlaps, trim guides and an assembly map (blank sheets are skipped).
+6. **PDF export** (pdf-lib) adds a print-at-100% instruction page with a 50 mm scale-check box, and a *Printed with Printatrack* badge plus OSM attribution on every sheet.
 
 Themes: **Full color** (asphalt, red/white curbs, gravel, grass) and **Ink saver** (black line art).
 

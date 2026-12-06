@@ -8,7 +8,7 @@ import type { Scene } from './scene';
 const grid: Grid = { cols: 4, rows: 3, orientation: 'landscape' };
 const fp = gridFootprintMm(grid, 'A4');
 const scene: Scene = {
-  w: fp.w, h: fp.h,
+  w: fp.w, h: fp.h, roadWidthMm: 50,
   layers: [
     { id: 'background', kind: 'fill', paths: [[[0, 0], [fp.w, 0], [fp.w, fp.h], [0, fp.h]]], color: '#7bc96f' },
     { id: 'road', kind: 'stroke', closed: true, paths: [[[100, 100], [900, 100], [900, 600], [100, 600]]], color: '#4a4d52', widthMm: 50 },
