@@ -6,6 +6,7 @@ export type SimplifyResult = {
   centerline: Pt[];
   scale: number; // final mm per metre of the source track
   crossings: Pt[];
+  crossingsBefore: number; // crossings in the source track (after fitting)
   loss: {
     cornersDropped: number;
     tightestRadiusMm: number;
@@ -18,8 +19,9 @@ export type SimplifyResult = {
 const STEP_MM = 20;
 const MIN_LENGTH_MM = 1000;
 const CORNER_RADIUS_MM = 400;
-const MAX_BATCHES = 300;
-const BATCH = 5;
+const MAX_ITERS = 6000;
+const SPREAD = 2;
+const REFIT_EVERY = 25;
 
 /** Uniformly scale and centre pts so they fit the footprint minus half a road width on each side. */
 function fit(pts: Pt[], w: number, h: number): { pts: Pt[]; factor: number } {
@@ -74,15 +76,32 @@ export function simplifyTrack(
   let { pts, factor } = fit(src, targetW, targetH);
   let scale = factor;
   pts = resample(pts, STEP_MM);
+  const crossingsBefore = findCrossings(pts).length;
   const cornersBefore = countCorners(smoothClosed(pts, 3));
 
-  let batches = 0;
-  while (minRadius(pts) < minR && batches < MAX_BATCHES) {
-    pts = smoothClosed(pts, BATCH);
+  // Local relaxation: only soften points whose radius is below the floor (and their neighbours),
+  // so the circuit keeps its overall shape and crossings. Refit/resample periodically.
+  for (let it = 0; it < MAX_ITERS && minRadius(pts) < minR; it++) {
+    const n = pts.length;
+    const mark = new Array<boolean>(n).fill(false);
+    for (let i = 0; i < n; i++) {
+      if (radiusAt(pts[(i - 1 + n) % n], pts[i], pts[(i + 1) % n]) < minR) for (let k = -SPREAD; k <= SPREAD; k++) mark[(i + k + n) % n] = true;
+    }
+    pts = pts.map((p, i) => {
+      if (!mark[i]) return p;
+      const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+      return [p[0] * 0.5 + (a[0] + b[0]) * 0.25, p[1] * 0.5 + (a[1] + b[1]) * 0.25] as Pt;
+    });
+    if ((it + 1) % REFIT_EVERY === 0) {
+      const f = fit(pts, targetW, targetH);
+      pts = resample(f.pts, STEP_MM);
+      scale *= f.factor;
+    }
+  }
+  {
     const f = fit(pts, targetW, targetH);
-    pts = resample(f.pts, STEP_MM);
+    pts = f.pts;
     scale *= f.factor;
-    batches++;
   }
 
   const tightest = minRadius(pts);
@@ -95,6 +114,7 @@ export function simplifyTrack(
     centerline: pts,
     scale,
     crossings: findCrossings(pts),
+    crossingsBefore,
     loss: {
       cornersDropped: Math.max(0, cornersBefore - countCorners(pts)),
       tightestRadiusMm: tightest,

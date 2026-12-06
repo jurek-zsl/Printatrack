@@ -73,5 +73,11 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId): Size
       `Huge (${used} sheets): needs a clear floor of ${floorCm[0]} × ${floorCm[1]} cm and about ${tapingMinutes} minutes of taping, plus lots of ink.`,
     );
   }
+  if (simplified.crossingsBefore > simplified.crossings.length && verdict === 'ok') {
+    verdict = 'warn';
+  }
+  if (simplified.crossingsBefore > simplified.crossings.length) {
+    messages.push(`This circuit crosses itself (${simplified.crossingsBefore}×) but the crossing is lost at this size; the shape is simplified into a loop. The bridge helper is planned for a later version.`);
+  }
   return { verdict, grid, footprint, messages, stats: { sheets: used, floorCm, tapingMinutes }, simplified };
 }
