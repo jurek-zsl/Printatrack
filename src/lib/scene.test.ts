@@ -30,7 +30,8 @@ describe('scene', () => {
   });
   it('mono has no fills except the white background', () => {
     const scene = buildScene(oval(), 'mono', FP);
-    expect(scene.layers.filter((l) => l.kind === 'fill' && l.color.toLowerCase() !== '#ffffff')).toHaveLength(0);
+    // the small chequered start line is the one deliberate bit of ink
+    expect(scene.layers.filter((l) => l.kind === 'fill' && l.color.toLowerCase() !== '#ffffff' && !l.id.startsWith('startFinish'))).toHaveLength(0);
   });
   it('color has curbs and grass', () => {
     const scene = buildScene(simplifyTrack(mk(ellipse(1000, 300)), FP.w, FP.h), 'color', FP);

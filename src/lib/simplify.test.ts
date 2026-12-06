@@ -68,3 +68,15 @@ describe('roadOverlapMm', () => {
     expect(roadOverlapMm(bowtie, [[300, 200]])).toBe(0);
   });
 });
+
+import { findCrossings } from './simplify';
+
+describe('findCrossings', () => {
+  it('ignores a tiny local kink but keeps a real overpass', () => {
+    const kinked = ellipse(1000, 800, 200);
+    [kinked[50], kinked[51]] = [kinked[51], kinked[50]]; // local glitch: segments cross within a few points
+    expect(findCrossings(kinked).length).toBeGreaterThanOrEqual(1);
+    expect(findCrossings(kinked, 0.1)).toHaveLength(0);
+    expect(findCrossings(figure8(1000), 0.1)).toHaveLength(1);
+  });
+});

@@ -16,7 +16,21 @@ const hex = (c: string) => {
 const f = (n: number) => Math.round(n * 100) / 100;
 const d = (pts: Pt[], closed?: boolean) => 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + (closed ? 'Z' : '');
 
-function drawLayer(page: PDFPage, layer: Layer, ox: number, oy: number, pageH: number) {
+const rgba = (c: string) => {
+  const m = c.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+  return m ? { color: rgb(+m[1] / 255, +m[2] / 255, +m[3] / 255), opacity: +m[4] } : { color: hex(c), opacity: 1 };
+};
+
+function drawLayer(page: PDFPage, layer: Layer, ox: number, oy: number, pageH: number, bold: PDFFont) {
+  if (layer.kind === 'text') {
+    const { color, opacity } = rgba(layer.color);
+    for (const t of layer.texts ?? []) {
+      const size = t.size * K;
+      const w = bold.widthOfTextAtSize(t.s, size);
+      page.drawText(t.s, { x: (t.x - ox) * K - w / 2, y: (pageH - (t.y - oy)) * K - size * 0.35, size, font: bold, color, opacity });
+    }
+    return;
+  }
   // SVG path coordinates are in scene mm (y down); scale K and flip about the page top.
   const base = { x: -ox * K, y: (pageH + oy) * K, scale: K };
   for (const path of layer.paths) {
@@ -78,7 +92,7 @@ export async function exportPdf(
     if (sh.blank && !opts.includeBlank) continue;
     const page = doc.addPage([sh.pageW * K, sh.pageH * K]);
     const [ox, oy] = sh.originMm;
-    for (const layer of scene.layers) drawLayer(page, layer, ox, oy, sh.pageH);
+    for (const layer of scene.layers) drawLayer(page, layer, ox, oy, sh.pageH, bold);
     for (const g of sh.cutGuides) {
       page.drawLine({
         start: { x: g[0][0] * K, y: (sh.pageH - g[0][1]) * K },

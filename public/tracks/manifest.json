@@ -1,9 +1,75 @@
 [
   {
+    "id": "barcelona",
+    "name": "Barcelona-Catalunya",
+    "country": "ES",
+    "lengthKm": 4.967
+  },
+  {
+    "id": "cota",
+    "name": "Circuit of the Americas",
+    "country": "US",
+    "lengthKm": 5.495
+  },
+  {
+    "id": "fuji",
+    "name": "Fuji Speedway",
+    "country": "JP",
+    "lengthKm": 4.543
+  },
+  {
+    "id": "montreal",
+    "name": "Gilles Villeneuve",
+    "country": "CA",
+    "lengthKm": 4.343
+  },
+  {
+    "id": "imola",
+    "name": "Imola",
+    "country": "IT",
+    "lengthKm": 4.9
+  },
+  {
+    "id": "indianapolis",
+    "name": "Indianapolis road course",
+    "country": "US",
+    "lengthKm": 4.057
+  },
+  {
+    "id": "interlagos",
+    "name": "Interlagos",
+    "country": "BR",
+    "lengthKm": 4.295
+  },
+  {
+    "id": "kyalami",
+    "name": "Kyalami",
+    "country": "ZA",
+    "lengthKm": 4.515
+  },
+  {
+    "id": "laguna-seca",
+    "name": "Laguna Seca",
+    "country": "US",
+    "lengthKm": 3.59
+  },
+  {
     "id": "monza",
     "name": "Monza",
     "country": "IT",
     "lengthKm": 5.775
+  },
+  {
+    "id": "road-america",
+    "name": "Road America",
+    "country": "US",
+    "lengthKm": 6.416
+  },
+  {
+    "id": "shanghai",
+    "name": "Shanghai",
+    "country": "CN",
+    "lengthKm": 5.446
   },
   {
     "id": "spa",
@@ -16,5 +82,11 @@
     "name": "Suzuka",
     "country": "JP",
     "lengthKm": 5.796
+  },
+  {
+    "id": "zandvoort",
+    "name": "Zandvoort",
+    "country": "NL",
+    "lengthKm": 4.245
   }
 ]

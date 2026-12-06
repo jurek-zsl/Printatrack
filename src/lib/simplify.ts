@@ -19,6 +19,8 @@ export type SimplifyResult = {
   };
 };
 
+const FIT_MARGIN_MM = ROAD_WIDTH_MM / 2 + 16; // room for curbs, gravel and corner badges at the mat edge
+const REAL_CROSSING_FRAC = 0.1; // an overpass joins parts of the track far apart along its length
 const STEP_MM = 8;
 const DP_EPS_MM = 12; // coarse starting detail: bigger = fewer, longer edges = more hand-drawn
 const MIN_LENGTH_MM = 1000;
@@ -28,7 +30,7 @@ const CORNER_RADIUS_MM = 400;
 function fit(pts: Pt[], w: number, h: number): { pts: Pt[]; factor: number } {
   const b = bounds(pts);
   const bw = Math.max(b.maxX - b.minX, 1e-9), bh = Math.max(b.maxY - b.minY, 1e-9);
-  const factor = Math.min((w - ROAD_WIDTH_MM) / bw, (h - ROAD_WIDTH_MM) / bh);
+  const factor = Math.min((w - 2 * FIT_MARGIN_MM) / bw, (h - 2 * FIT_MARGIN_MM) / bh);
   const ox = (w - bw * factor) / 2 - b.minX * factor;
   const oy = (h - bh * factor) / 2 - b.minY * factor;
   return { pts: pts.map(([x, y]) => [x * factor + ox, y * factor + oy] as Pt), factor };
@@ -53,12 +55,14 @@ function segIntersect(p: Pt, p2: Pt, q: Pt, q2: Pt): Pt | null {
   return [p[0] + t * (p2[0] - p[0]), p[1] + t * (p2[1] - p[1])];
 }
 
-export function findCrossings(pts: Pt[]): Pt[] {
+/** minSepFrac: ignore crossings between parts of the path closer together (along it) than this fraction of its length: those are data glitches, not overpasses. */
+export function findCrossings(pts: Pt[], minSepFrac = 0): Pt[] {
   const n = pts.length;
   const found: Pt[] = [];
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue; // adjacent across the seam
+      if (Math.min(j - i, n - (j - i)) < minSepFrac * n) continue;
       const x = segIntersect(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]);
       if (x && !found.some((f) => Math.hypot(f[0] - x[0], f[1] - x[1]) < ROAD_WIDTH_MM)) found.push(x);
     }
@@ -71,7 +75,8 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number): 
   let { pts, factor } = fit(src, targetW, targetH);
   let scale = factor;
   const dense = resample(pts, STEP_MM);
-  const crossingsBefore = findCrossings(dense).length;
+  // Count crossings on the coarse outline so tiny kinks in the source data aren't mistaken for real overpasses.
+  const crossingsBefore = findCrossings(dense, REAL_CROSSING_FRAC).length;
   const cornersBefore = countCorners(smoothClosed(dense, 3));
 
   // 1. keep only the corners that matter, 2. drop/split any that cannot be rounded with an arc >= minR,
@@ -87,7 +92,7 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number): 
     };
     bad.sort((x, y) => area(x) - area(y));
     const without = (i: number) => poly.filter((_, k) => k !== i);
-    const keepsCrossings = bad.find((i) => poly.length < 5 || findCrossings(without(i)).length >= crossingsBefore);
+    const keepsCrossings = bad.find((i) => poly.length < 5 || findCrossings(without(i), REAL_CROSSING_FRAC).length >= crossingsBefore);
     poly = without(keepsCrossings ?? bad[0]);
   }
   const rounded = filletPath(poly, minR);
@@ -101,12 +106,12 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number): 
   return {
     centerline: pts,
     scale,
-    crossings: findCrossings(pts),
+    crossings: findCrossings(pts, REAL_CROSSING_FRAC),
     crossingsBefore,
     loss: {
       cornersDropped: Math.max(0, cornersBefore - countCorners(pts)),
       tightestRadiusMm: tightest,
-      overlapMm: roadOverlapMm(pts, findCrossings(pts)),
+      overlapMm: roadOverlapMm(pts, findCrossings(pts, REAL_CROSSING_FRAC)),
       lengthMm,
       feasible: reason === undefined,
       ...(reason ? { reason } : {}),

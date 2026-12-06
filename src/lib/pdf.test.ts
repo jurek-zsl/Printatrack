@@ -59,3 +59,21 @@ describe('exportPdf', () => {
     expect(Math.abs(height - 792)).toBeLessThan(1);
   });
 });
+
+describe('exportPdf with dressed scenes', () => {
+  it('draws corner numbers and the circuit title into the PDF', async () => {
+    const dressed: Scene = {
+      ...scene,
+      layers: [
+        ...scene.layers,
+        { id: 'title', kind: 'text', paths: [], color: '#ffffff', texts: [{ x: 300, y: 300, s: 'TEST RING', size: 14 }] },
+        { id: 'cornerNumbers', kind: 'text', paths: [], color: '#ffffff', texts: [{ x: 120, y: 120, s: '7', size: 9 }] },
+      ],
+    };
+    const sheets = tile(dressed, grid, 'A4');
+    sheets.forEach((s) => (s.blank = false));
+    const bytes = await exportPdf(dressed, sheets, grid, 'A4', { includeBlank: true, title: 'T' });
+    const all = (await pageTexts(bytes)).join(' ');
+    expect(all).toContain('TEST RING');
+  });
+});

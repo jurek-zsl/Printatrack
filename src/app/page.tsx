@@ -32,8 +32,10 @@ export default function Page() {
   }, [trackId]);
 
   const evaluation = useMemo(() => (track ? evaluateSize(track, sheets, paper) : null), [track, sheets, paper]);
-  const scene = useMemo(() => (evaluation ? buildScene(evaluation.simplified, theme, evaluation.footprint) : null), [evaluation, theme]);
+  const meta = useMemo(() => (track ? { id: track.id, name: track.name, lengthKm: track.lengthKm } : undefined), [track]);
+  const scene = useMemo(() => (evaluation ? buildScene(evaluation.simplified, theme, evaluation.footprint, meta) : null), [evaluation, theme, meta]);
   const tiles = useMemo(() => (scene && evaluation ? tile(scene, evaluation.grid, paper) : []), [scene, evaluation, paper]);
+  const entry = manifest.find((m) => m.id === trackId);
 
   async function download() {
     if (!scene || !evaluation || !track) return;
@@ -47,36 +49,68 @@ export default function Page() {
     } finally { setBusy(false); }
   }
 
+  const stats = evaluation && entry ? [
+    ['Circuit length', `${entry.lengthKm.toFixed(2)}`, 'km'],
+    ['Mat size', `${evaluation.stats.floorCm[0]}×${evaluation.stats.floorCm[1]}`, 'cm'],
+    ['Sheets', String(evaluation.stats.sheets), paper],
+    ['Taping', `~${evaluation.stats.tapingMinutes}`, 'min'],
+  ] : [];
+
   return (
     <>
-      <header>
-        <h1>🏁 Printatrack</h1>
-        <p>Pick a real circuit. Print it. Race your toy cars on it.</p>
+      <header className="topbar">
+        <div className="brand"><i className="chk" aria-hidden /><b>PRINT<em>A</em>TRACK</b></div>
+        <span className="tag">1:64 race mat generator</span>
       </header>
-      <main>
-        <div className="panel">
-          <h2>1. Circuit</h2>
-          <select value={trackId} onChange={(e) => setTrackId(e.target.value)}>
-            {manifest.map((m) => (<option key={m.id} value={m.id}>{m.name} ({m.country})</option>))}
-          </select>
-          <h2>2. Style</h2>
-          <div className="themes">
-            <button type="button" className={theme === 'color' ? 'on' : ''} onClick={() => setTheme('color')}>🎨 Full color</button>
-            <button type="button" className={theme === 'mono' ? 'on' : ''} onClick={() => setTheme('mono')}>✏️ Ink saver</button>
-          </div>
-          {evaluation && (
-            <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} onChange={(s, p) => { setSheets(s); setPaper(p); }} onOpenChange={setAdvancedOpen} />
-          )}
-          {evaluation && <p className="muted">{evaluation.stats.sheets} sheets · about {evaluation.stats.floorCm[0]} × {evaluation.stats.floorCm[1]} cm · ~{evaluation.stats.tapingMinutes} min taping</p>}
-          {!advancedOpen && evaluation?.messages.map((m) => (<p key={m} className="warning">⚠ {m}</p>))}
-          <h2>3. Print</h2>
-          <PrintChecklist />
-          <DownloadButton verdict={evaluation?.verdict ?? 'block'} busy={busy} onClick={download} />
-          {error && <p className="warning">{error}</p>}
+
+      <section className="hero">
+        <div>
+          <p className="kicker">{entry ? `${entry.country} · Selected circuit` : 'Select a circuit'}</p>
+          <h1>{entry?.name ?? 'Loading…'}</h1>
         </div>
-        <div>{scene ? <Preview scene={scene} sheets={tiles} /> : <p>Loading tracks…</p>}</div>
+        <dl className="telemetry">
+          {stats.map(([k, v, u]) => (
+            <div key={k}><dt>{k}</dt><dd>{v}<small>{u}</small></dd></div>
+          ))}
+        </dl>
+      </section>
+
+      <main className="layout">
+        <aside className="panel">
+          <section>
+            <h2><span>01</span>Circuit</h2>
+            <div className="select"><select value={trackId} onChange={(e) => setTrackId(e.target.value)} aria-label="Circuit">
+              {manifest.map((m) => (<option key={m.id} value={m.id}>{m.name} ({m.country})</option>))}
+            </select></div>
+          </section>
+          <section>
+            <h2><span>02</span>Style</h2>
+            <div className="seg" role="group" aria-label="Style">
+              <button type="button" className={theme === 'color' ? 'on' : ''} onClick={() => setTheme('color')}>Full colour</button>
+              <button type="button" className={theme === 'mono' ? 'on' : ''} onClick={() => setTheme('mono')}>Ink saver</button>
+            </div>
+          </section>
+          <section>
+            <h2><span>03</span>Size</h2>
+            {evaluation && (
+              <AdvancedSize sheets={sheetsRaw} paper={paper} footprintCm={evaluation.stats.floorCm} messages={evaluation.messages} onChange={(s, p) => { setSheets(s); setPaper(p); }} onOpenChange={setAdvancedOpen} />
+            )}
+            {!advancedOpen && evaluation?.messages.map((m) => (<p key={m} className="caution"><b>Caution</b>{m}</p>))}
+          </section>
+          <section>
+            <h2><span>04</span>Print</h2>
+            <PrintChecklist />
+            <DownloadButton verdict={evaluation?.verdict ?? 'block'} busy={busy} onClick={download} />
+            {error && <p className="caution"><b>Error</b>{error}</p>}
+          </section>
+        </aside>
+        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} /> : <p className="loading">Loading circuits…</p>}</div>
       </main>
-      <footer>Track data © OpenStreetMap contributors (ODbL) · Printed with Printatrack</footer>
+
+      <footer>
+        <span>Track data © OpenStreetMap contributors (ODbL)</span>
+        <span>Printed with <b>Printatrack</b></span>
+      </footer>
     </>
   );
 }
