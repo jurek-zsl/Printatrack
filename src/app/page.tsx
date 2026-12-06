@@ -104,7 +104,7 @@ export default function Page() {
             {error && <p className="caution"><b>Error</b>{error}</p>}
           </section>
         </aside>
-        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} /> : <p className="loading">Loading circuits…</p>}</div>
+        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} centerline={evaluation?.simplified.centerline} /> : <p className="loading">Loading circuits…</p>}</div>
       </main>
 
       <footer>
