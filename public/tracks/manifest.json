@@ -1,0 +1,20 @@
+[
+  {
+    "id": "monza",
+    "name": "Monza",
+    "country": "IT",
+    "lengthKm": 5.775
+  },
+  {
+    "id": "spa",
+    "name": "Spa-Francorchamps",
+    "country": "BE",
+    "lengthKm": 6.972
+  },
+  {
+    "id": "suzuka",
+    "name": "Suzuka",
+    "country": "JP",
+    "lengthKm": 5.796
+  }
+]

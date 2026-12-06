@@ -1,0 +1,84 @@
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { TRACKS, type TrackConfig } from './tracks.config';
+import { dedupeClosed, length } from '../src/lib/geometry';
+import { findCrossings } from '../src/lib/simplify';
+import type { Pt } from '../src/lib/types';
+
+type OsmWay = { nodes: number[]; geometry: { lat: number; lon: number }[]; tags?: Record<string, string> };
+
+async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
+  const q = `[out:json][timeout:60];way["highway"="raceway"](around:${c.radiusM},${c.lat},${c.lon});out geom;`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'printatrack-build/0.1', Accept: '*/*' },
+      body: 'data=' + encodeURIComponent(q),
+    });
+    if (res.ok) return ((await res.json()) as { elements: OsmWay[] }).elements;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+  throw new Error(`Overpass failed for ${c.id}`);
+}
+
+type Chain = { ids: number[]; pts: { lat: number; lon: number }[] };
+const isPit = (w: OsmWay) => /pit/i.test(`${w.tags?.name ?? ''} ${w.tags?.service ?? ''}`) || w.tags?.service === 'pit_lane';
+
+/** Greedy stitch from each start way; keep the longest chain that closes on itself. */
+function bestLoop(ways: OsmWay[]): Chain | null {
+  let best: Chain | null = null;
+  let bestLen = 0;
+  for (let s = 0; s < ways.length; s++) {
+    const used = new Set([s]);
+    const chain: Chain = { ids: [...ways[s].nodes], pts: [...ways[s].geometry] };
+    for (let guard = 0; guard < ways.length + 1; guard++) {
+      const end = chain.ids[chain.ids.length - 1];
+      if (chain.ids.length > 2 && end === chain.ids[0]) break;
+      let found = false;
+      for (let i = 0; i < ways.length && !found; i++) {
+        if (used.has(i)) continue;
+        const w = ways[i];
+        if (w.nodes[0] === end) { chain.ids.push(...w.nodes.slice(1)); chain.pts.push(...w.geometry.slice(1)); used.add(i); found = true; }
+        else if (w.nodes[w.nodes.length - 1] === end) {
+          chain.ids.push(...[...w.nodes].reverse().slice(1)); chain.pts.push(...[...w.geometry].reverse().slice(1)); used.add(i); found = true;
+        }
+      }
+      if (!found) break;
+    }
+    if (chain.ids.length > 2 && chain.ids[0] === chain.ids[chain.ids.length - 1]) {
+      const len = length(project(chain.pts), true);
+      if (len > bestLen) { best = chain; bestLen = len; }
+    }
+  }
+  return best;
+}
+
+function project(pts: { lat: number; lon: number }[]): Pt[] {
+  const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+  const lon0 = pts.reduce((a, p) => a + p.lon, 0) / pts.length;
+  return pts.map((p) => [
+    Math.round((p.lon - lon0) * Math.cos((lat0 * Math.PI) / 180) * 111320 * 10) / 10,
+    Math.round(-(p.lat - lat0) * 110574 * 10) / 10,
+  ] as Pt);
+}
+
+async function main() {
+  mkdirSync('public/tracks', { recursive: true });
+  const manifest: { id: string; name: string; country: string; lengthKm: number }[] = [];
+  for (const c of TRACKS) {
+    const ways = (await fetchWays(c)).filter((w) => !isPit(w));
+    const loop = bestLoop(ways);
+    if (!loop) { console.error(`✗ ${c.id}: no closed loop from ${ways.length} ways`); continue; }
+    const centerline = dedupeClosed(project(loop.pts));
+    const lengthKm = Math.round(length(centerline, true)) / 1000;
+    const off = Math.abs(lengthKm - c.realKm) / c.realKm;
+    console.log(`${off > 0.1 ? '⚠' : '✓'} ${c.id}: ${centerline.length} pts, ${lengthKm} km (real ${c.realKm}, off ${(off * 100).toFixed(1)}%)`);
+    if (off > 0.1) { console.error(`  skipped ${c.id}: length off by more than 10%, needs hand-fix`); continue; }
+    const crossings = findCrossings(centerline);
+    writeFileSync(`public/tracks/${c.id}.json`, JSON.stringify({ id: c.id, name: c.name, country: c.country, lengthKm, centerline, closed: true, crossings }));
+    manifest.push({ id: c.id, name: c.name, country: c.country, lengthKm });
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  manifest.sort((a, b) => a.name.localeCompare(b.name));
+  writeFileSync('public/tracks/manifest.json', JSON.stringify(manifest, null, 2));
+}
+main();
