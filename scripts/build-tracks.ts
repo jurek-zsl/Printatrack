@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync, readFileSync, existsSync } from 'node:fs';
 import { TRACKS, type TrackConfig } from './tracks.config';
 import { dedupeClosed, length } from '../src/lib/geometry';
 import { findCrossings } from '../src/lib/simplify';
@@ -31,30 +31,40 @@ async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
 type Chain = { ids: number[]; pts: { lat: number; lon: number }[] };
 const isPit = (w: OsmWay) => /pit/i.test(`${w.tags?.name ?? ''} ${w.tags?.service ?? ''}`) || w.tags?.service === 'pit_lane';
 
-/** Greedy stitch from each start way; keep the longest chain that closes on itself. */
-function bestLoop(ways: OsmWay[]): Chain | null {
+/** Depth-first search for a closed loop of ways whose length is closest to the real circuit length. */
+function bestLoop(ways: OsmWay[], realKm: number): Chain | null {
   let best: Chain | null = null;
-  let bestLen = 0;
+  let bestErr = Infinity;
+  let budget = 200000;
+  const wlen = ways.map((w) => length(project(w.geometry), false));
+  const target = realKm * 1000;
   for (let s = 0; s < ways.length; s++) {
-    const used = new Set([s]);
-    const chain: Chain = { ids: [...ways[s].nodes], pts: [...ways[s].geometry] };
-    for (let guard = 0; guard < ways.length + 1; guard++) {
-      const end = chain.ids[chain.ids.length - 1];
-      if (chain.ids.length > 2 && end === chain.ids[0]) break;
-      let found = false;
-      for (let i = 0; i < ways.length && !found; i++) {
-        if (used.has(i)) continue;
-        const w = ways[i];
-        if (w.nodes[0] === end) { chain.ids.push(...w.nodes.slice(1)); chain.pts.push(...w.geometry.slice(1)); used.add(i); found = true; }
-        else if (w.nodes[w.nodes.length - 1] === end) {
-          chain.ids.push(...[...w.nodes].reverse().slice(1)); chain.pts.push(...[...w.geometry].reverse().slice(1)); used.add(i); found = true;
+    for (const flip of [false, true]) {
+      const first = flip ? [...ways[s].nodes].reverse() : ways[s].nodes;
+      const firstG = flip ? [...ways[s].geometry].reverse() : ways[s].geometry;
+      const startNode = first[0];
+      const used = new Set([s]);
+      const walk = (ids: number[], pts: { lat: number; lon: number }[], len: number) => {
+        if (budget-- <= 0 || len > target * 1.15) return;
+        const end = ids[ids.length - 1];
+        if (ids.length > 2 && end === startNode) {
+          const err = Math.abs(len - target) / target;
+          if (err < bestErr) { bestErr = err; best = { ids: [...ids], pts: [...pts] }; }
+          return;
         }
-      }
-      if (!found) break;
-    }
-    if (chain.ids.length > 2 && chain.ids[0] === chain.ids[chain.ids.length - 1]) {
-      const len = length(project(chain.pts), true);
-      if (len > bestLen) { best = chain; bestLen = len; }
+        for (let i = 0; i < ways.length; i++) {
+          if (used.has(i)) continue;
+          const w = ways[i];
+          const fwd = w.nodes[0] === end, bwd = w.nodes[w.nodes.length - 1] === end;
+          if (!fwd && !bwd) continue;
+          used.add(i);
+          const n = fwd ? w.nodes : [...w.nodes].reverse();
+          const g = fwd ? w.geometry : [...w.geometry].reverse();
+          walk([...ids, ...n.slice(1)], [...pts, ...g.slice(1)], len + wlen[i]);
+          used.delete(i);
+        }
+      };
+      walk([...first], [...firstG], wlen[s]);
     }
   }
   return best;
@@ -72,9 +82,10 @@ function project(pts: { lat: number; lon: number }[]): Pt[] {
 async function main() {
   mkdirSync('public/tracks', { recursive: true });
   for (const c of TRACKS) {
+    if (existsSync(`public/tracks/${c.id}.json`) && !process.env.FORCE) continue; // only fetch missing circuits
     let ways: OsmWay[];
     try { ways = (await fetchWays(c)).filter((w) => !isPit(w)); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
-    const loop = bestLoop(ways);
+    const loop = bestLoop(ways, c.realKm);
     if (!loop) { console.error(`✗ ${c.id}: no closed loop from ${ways.length} ways`); continue; }
     const centerline = dedupeClosed(project(loop.pts));
     const lengthKm = Math.round(length(centerline, true)) / 1000;
