@@ -1,3 +1,18 @@
-node_modules
-.next
-.superpowers
+# dependencies & build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & local
+.env
+.env*.local
+.vercel/
+.DS_Store
+
+# local tooling
+.superpowers/
+.claude/settings.local.json

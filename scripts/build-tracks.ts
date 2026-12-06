@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { TRACKS, type TrackConfig } from './tracks.config';
 import { dedupeClosed, length } from '../src/lib/geometry';
 import { findCrossings } from '../src/lib/simplify';
@@ -6,16 +6,24 @@ import type { Pt } from '../src/lib/types';
 
 type OsmWay = { nodes: number[]; geometry: { lat: number; lon: number }[]; tags?: Record<string, string> };
 
+const ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
+
 async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
   const q = `[out:json][timeout:60];way["highway"="raceway"](around:${c.radiusM},${c.lat},${c.lon});out geom;`;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'printatrack-build/0.1', Accept: '*/*' },
-      body: 'data=' + encodeURIComponent(q),
-    });
-    if (res.ok) return ((await res.json()) as { elements: OsmWay[] }).elements;
-    await new Promise((r) => setTimeout(r, 5000));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const res = await fetch(ENDPOINTS[attempt % ENDPOINTS.length], {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "printatrack-build/0.1", Accept: "*/*" },
+        body: "data=" + encodeURIComponent(q),
+      });
+      if (res.ok) return ((await res.json()) as { elements: OsmWay[] }).elements;
+    } catch { /* try next endpoint */ }
+    await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
   }
   throw new Error(`Overpass failed for ${c.id}`);
 }
@@ -63,9 +71,9 @@ function project(pts: { lat: number; lon: number }[]): Pt[] {
 
 async function main() {
   mkdirSync('public/tracks', { recursive: true });
-  const manifest: { id: string; name: string; country: string; lengthKm: number }[] = [];
   for (const c of TRACKS) {
-    const ways = (await fetchWays(c)).filter((w) => !isPit(w));
+    let ways: OsmWay[];
+    try { ways = (await fetchWays(c)).filter((w) => !isPit(w)); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
     const loop = bestLoop(ways);
     if (!loop) { console.error(`✗ ${c.id}: no closed loop from ${ways.length} ways`); continue; }
     const centerline = dedupeClosed(project(loop.pts));
@@ -75,10 +83,13 @@ async function main() {
     if (off > 0.1) { console.error(`  skipped ${c.id}: length off by more than 10%, needs hand-fix`); continue; }
     const crossings = findCrossings(centerline);
     writeFileSync(`public/tracks/${c.id}.json`, JSON.stringify({ id: c.id, name: c.name, country: c.country, lengthKm, centerline, closed: true, crossings }));
-    manifest.push({ id: c.id, name: c.name, country: c.country, lengthKm });
     await new Promise((r) => setTimeout(r, 1500));
   }
-  manifest.sort((a, b) => a.name.localeCompare(b.name));
-  writeFileSync('public/tracks/manifest.json', JSON.stringify(manifest, null, 2));
+  // Manifest lists every track file on disk, so a partial run never drops earlier tracks.
+  const all = readdirSync("public/tracks").filter((f) => f.endsWith(".json") && f !== "manifest.json")
+    .map((f) => JSON.parse(readFileSync(`public/tracks/${f}`, "utf8")))
+    .map((t) => ({ id: t.id, name: t.name, country: t.country, lengthKm: t.lengthKm }));
+  all.sort((a, b) => a.name.localeCompare(b.name));
+  writeFileSync("public/tracks/manifest.json", JSON.stringify(all, null, 2));
 }
 main();
