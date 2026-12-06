@@ -1,13 +1,13 @@
 import { bounds } from './geometry';
 import { simplifyTrack, type SimplifyResult } from './simplify';
-import { OVERLAP_MM, PAPER } from './units';
+import { MIN_RADIUS_MM, OVERLAP_MM, PAPER } from './units';
 import type { PaperId, Track } from './types';
 
 export type Grid = { cols: number; rows: number; orientation: 'portrait' | 'landscape' };
-export const DEFAULT_SHEETS = 60; // real circuits only look like themselves at about this size
-export const MAX_SHEETS = 100;
-const SMALL_BELOW = 40; // below this the shape is heavily simplified
-const HUGE_ABOVE = 80;
+export const DEFAULT_SHEETS = 10; // about 10 A4 sheets: a floor mat nobody minds printing
+export const MAX_SHEETS = 60;
+const SMALL_BELOW = 6; // below this the circuit is heavily simplified
+const HUGE_ABOVE = 30;
 const MIN_PER_SEAM = 1.5;
 
 export function gridFootprintMm(grid: Grid, paper: PaperId): { w: number; h: number } {
@@ -60,19 +60,27 @@ export function evaluateSize(track: Track, sheets: number, paper: PaperId): Size
     verdict = 'block';
     messages.push(
       loss.reason === 'radius'
-        ? `Too small to drive: even after smoothing, the tightest bend is ${Math.round(loss.tightestRadiusMm)} mm and toy cars need at least 130 mm. Add sheets.`
+        ? `Too small to drive: even after simplifying, the tightest bend is ${Math.round(loss.tightestRadiusMm)} mm and toy cars need at least ${MIN_RADIUS_MM} mm. Add sheets.`
         : `Too short to be a track: only ${Math.round(loss.lengthMm)} mm of road fits. Add sheets.`,
     );
   } else if (sheets < SMALL_BELOW) {
     verdict = 'warn';
     messages.push(
-      `Small (${used} sheets): ${loss.cornersDropped} corner(s) were dropped or merged, so it will look less like the real circuit. About ${DEFAULT_SHEETS} sheets keeps the real shape.`,
+      `Small (${used} sheets): ${loss.cornersDropped} corner(s) were dropped or merged, so it will look less like the real circuit. About ${DEFAULT_SHEETS} sheets keeps the recognisable shape.`,
     );
   } else if (sheets > HUGE_ABOVE) {
     verdict = 'warn';
     messages.push(
       `Huge (${used} sheets): needs a clear floor of ${floorCm[0]} × ${floorCm[1]} cm and about ${tapingMinutes} minutes of taping, plus lots of ink.`,
     );
+  }
+  if (loss.feasible && (loss.radiusFloorMm ?? MIN_RADIUS_MM) < MIN_RADIUS_MM - 0.5) {
+    if (verdict === 'ok') verdict = 'warn';
+    messages.push(`Tight bends: to fit this circuit at this size some corners are as sharp as ${Math.round(loss.tightestRadiusMm)} mm. Cars will need a gentle push there; more sheets gives gentler corners.`);
+  }
+  if (loss.feasible && loss.overlapMm > 60) {
+    if (verdict === 'ok') verdict = 'warn';
+    messages.push(`In places the road runs closer to itself than one road width (about ${Math.round(loss.overlapMm / 10)} cm of road overlaps). More sheets would separate it.`);
   }
   if (simplified.crossingsBefore > simplified.crossings.length && verdict === 'ok') {
     verdict = 'warn';

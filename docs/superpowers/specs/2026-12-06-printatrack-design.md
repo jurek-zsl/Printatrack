@@ -21,7 +21,7 @@ A 1:64 car is about 7 cm long and 3 cm wide. A real F1 track is about 13 m wide,
 
 ## Goals
 
-- Pick a circuit, get a mat that really looks like it. **Default 60 A4 sheets (about 2.4 × 1.4 m)** — revised after testing: at 12–16 sheets circuits collapsed into blobs and only became recognisable around 60.
+- Pick a circuit, get a mat that looks like it at about **10 A4 sheets**. (An earlier idea of 60 sheets was rejected: nobody will print that. The fix is the algorithm, not the size.)
 - Output that a non-technical parent can print and tape without confusion: numbered sheets, overlap tabs, cut guides, an assembly map.
 - Tracks that cars can actually drive: no curve tighter than the minimum radius.
 - Runs entirely in the browser: private, free per print, works offline after load.
@@ -66,8 +66,8 @@ Next.js (App Router, TypeScript) as a static-first site on Vercel. No database i
 ### Pipeline
 
 1. **Track data (build time).** A script reads OSM `highway=raceway` ways for each listed circuit and outputs `{ id, name, country, lengthKm, centerline[], crossings[] }`. Output is hand-reviewed. Tracks with crossings (Suzuka) are tagged for the bridge feature.
-2. **Simplifier (browser).** Input: centerline plus target footprint. Steps: normalise, fit to footprint, smooth to a minimum turn radius, simplify very small details, and report a loss summary (corners dropped, tightest radius, number of merged sections).
-3. **Size budget.** Default 60 A4 sheets (revised from 12–16 after testing). The "Advanced size" panel (collapsed) lets users set sheet count, paper size, or footprint in cm. Warnings are computed from real results:
+2. **Simplifier (browser).** Works like pen-drawing: reduce the centerline to its significant corners (Douglas–Peucker), drop or split corners that cannot be rounded with an arc of at least the minimum radius (hairpins split into two gentler turns), protect crossings, then round every corner with a circular arc. If infeasible, retry with progressively tighter radius floors (warn) before blocking. Reports loss: corners dropped, tightest radius, overlapping road.
+3. **Size budget.** Default about 10 A4 sheets.
    - Small (under 40 sheets): which corners were lost, that it will look less like the real circuit.
    - Huge (over 80): page count, ink estimate, taping time, clear floor area needed.
    - Impossible (cannot satisfy minimum radius or minimum track length): hard block with an explanation.

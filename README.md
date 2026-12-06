@@ -9,8 +9,8 @@ Everything runs in the browser: no server, no accounts, nothing uploaded.
 Real circuits can't be printed at true scale (Spa would be ~110 m of floor at 1:64), so Printatrack makes them **toy-sized**:
 
 1. **Fixed road width** (50 mm) that fits 1:64 cars.
-2. **Simplifier** fits the circuit's centerline into a sheet budget and softens only the bends tighter than a toy car can take (130 mm radius), reporting what it dropped.
-3. **Size budget** defaults to **60 A4 sheets** (about 2.4 × 1.4 m) because that is where real circuits actually look like themselves; at 14 sheets most circuits collapse into blobs. A collapsed **Advanced size** panel allows 1–100 sheets, with warnings computed from the real result (under 40 sheets: shape heavily simplified; over 80: huge), and a hard block when a size can't work.
+2. **Simplifier** works the way you'd draw a track with a pen: it keeps only the corners that matter, then rounds every corner with a proper arc (so the minimum bend radius holds by construction). Corners that can't fit are dropped, hairpins are split into two gentler turns, and crossings are protected. If a circuit is too fiddly it tries progressively tighter bends before giving up, and the app says so.
+3. **Size budget** defaults to about **10 A4 sheets** (a floor mat nobody minds printing). A collapsed **Advanced size** panel allows 1–60 sheets, with warnings computed from the real result (under 6 sheets: heavily simplified; over 30: huge; tight bends; roads overlapping), and a hard block when a size can't work.
 4. **Tiler** splits the mat into numbered sheets with 12 mm overlaps, cut guides and an assembly map (blank sheets are skipped).
 5. **PDF export** (pdf-lib) adds a print-at-100% instruction page with a 50 mm scale-check box, and a *Printed with Printatrack* badge plus OSM attribution on every sheet.
 
@@ -45,9 +45,8 @@ Sample PDF from the command line: `npx tsx scripts/sample-pdf.ts suzuka color ou
 ## Status and known limits
 
 - v1 is working end to end: circuits, themes, size budget, tiling, PDF.
-- **Figure-8 circuits (e.g. Suzuka) lose their crossing** when simplified; the app warns about it. Keeping the crossing needs a topology-preserving simplifier, which is the prerequisite for the 3D bridge/overpass helper.
-- Monaco and Silverstone aren't in the library yet (OSM data needs hand-fixing).
-- The 130 mm minimum turn radius is a starting value and needs testing with real cars.
+- Figure-8 circuits (Suzuka) keep their crossing at about 10 sheets, but their roads run very close together there; the app warns about overlaps. The bridge/overpass helper is still to do.
+- The minimum turn radius (40 mm centreline, down to ~22 mm with a warning) is a starting value and needs testing with real cars.
 
 ## Roadmap
 

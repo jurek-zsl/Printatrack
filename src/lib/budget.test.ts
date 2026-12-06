@@ -13,18 +13,18 @@ const star = (n: number): Pt[] =>
   });
 
 describe('budget', () => {
-  it('default 60 A4 sheets for an oval is ok', () => {
+  it('default 10 A4 sheets for an oval is ok', () => {
     expect(evaluateSize(mk(ellipse(1000, 800)), DEFAULT_SHEETS, 'A4').verdict).toBe('ok');
   });
-  it('6 sheets warns', () => {
-    const r = evaluateSize(mk(ellipse(1000, 800)), 6, 'A4');
+  it('very few sheets warns', () => {
+    const r = evaluateSize(mk(ellipse(1000, 800)), 5, 'A4');
     expect(r.verdict).toBe('warn');
     expect(r.messages.join(' ')).toMatch(/\d+ corner/);
-    expect(evaluateSize(mk(ellipse(1000, 800)), 39, 'A4').verdict).toBe('warn');
-    expect(evaluateSize(mk(ellipse(1000, 800)), 40, 'A4').verdict).toBe('ok');
+    expect(evaluateSize(mk(ellipse(1000, 800)), 5, 'A4').verdict).toBe('warn');
+    expect(evaluateSize(mk(ellipse(1000, 800)), 6, 'A4').verdict).toBe('ok');
   });
-  it('100 sheets warns with floor size in cm', () => {
-    const r = evaluateSize(mk(ellipse(1000, 800)), 100, 'A4');
+  it('40 sheets warns with floor size in cm', () => {
+    const r = evaluateSize(mk(ellipse(1000, 800)), 40, 'A4');
     expect(r.verdict).toBe('warn');
     expect(r.messages.join(' ')).toMatch(/\d+ × \d+ cm/);
   });

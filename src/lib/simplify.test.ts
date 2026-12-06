@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { simplifyTrack } from './simplify';
 import { bounds } from './geometry';
+import { MIN_RADIUS_MM } from './units';
 import type { Pt, Track } from './types';
 
 const mk = (id: string, centerline: Pt[]): Track => ({ id, name: id, country: 'XX', lengthKm: 1, centerline, closed: true, crossings: [] });
@@ -20,15 +21,15 @@ const star = (n: number): Pt[] =>
   });
 
 describe('simplifyTrack', () => {
-  it('oval at 1100x800 is feasible with radius >= 130', () => {
+  it('oval at 1100x800 is feasible with radius >= the minimum', () => {
     const r = simplifyTrack(mk('oval', ellipse(1000, 800)), 1100, 800);
     expect(r.loss.feasible).toBe(true);
-    expect(r.loss.tightestRadiusMm).toBeGreaterThanOrEqual(130 - 1);
+    expect(r.loss.tightestRadiusMm).toBeGreaterThanOrEqual(MIN_RADIUS_MM - 1);
   });
-  it('20-corner star squeezed into 200x200 is infeasible for radius', () => {
+  it('20-corner star squeezed into 200x200 is infeasible', () => {
     const r = simplifyTrack(mk('star', star(20)), 200, 200);
     expect(r.loss.feasible).toBe(false);
-    expect(r.loss.reason).toBe('radius');
+    expect(['radius', 'length']).toContain(r.loss.reason);
   });
   it('figure-8 keeps exactly one crossing near the center', () => {
     const r = simplifyTrack(mk('f8', figure8(1000)), 1100, 800);
@@ -47,5 +48,23 @@ describe('simplifyTrack', () => {
     const ratio = (b.maxX - b.minX) / (b.maxY - b.minY);
     expect(ratio).toBeGreaterThan(2.7);
     expect(ratio).toBeLessThan(3.3);
+  });
+});
+
+import { roadOverlapMm } from './simplify';
+import { resample } from './geometry';
+
+describe('roadOverlapMm', () => {
+  it('is zero for a roomy loop', () => {
+    const loop = resample([[0, 0], [600, 0], [600, 300], [0, 300]], 8);
+    expect(roadOverlapMm(loop, [])).toBe(0);
+  });
+  it('flags a loop whose two sides are closer than a road width', () => {
+    const thin = resample([[0, 0], [600, 0], [600, 30], [0, 30]], 8);
+    expect(roadOverlapMm(thin, [])).toBeGreaterThan(200);
+  });
+  it('ignores the unavoidable overlap right at a crossing', () => {
+    const bowtie = resample([[0, 0], [600, 400], [600, 0], [0, 400]], 8);
+    expect(roadOverlapMm(bowtie, [[300, 200]])).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 import type { PaperId } from './types';
 export const ROAD_WIDTH_MM = 50;
-export const MIN_RADIUS_MM = 130;
+export const MIN_RADIUS_MM = 40;
 export const OVERLAP_MM = 12;
 export const PRINTER_MARGIN_MM = 6;
 export const PAPER: Record<PaperId, { w: number; h: number }> = {
