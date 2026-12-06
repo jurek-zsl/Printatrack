@@ -1,0 +1,77 @@
+import { bounds } from './geometry';
+import { simplifyTrack, type SimplifyResult } from './simplify';
+import { OVERLAP_MM, PAPER } from './units';
+import type { PaperId, Track } from './types';
+
+export type Grid = { cols: number; rows: number; orientation: 'portrait' | 'landscape' };
+export const DEFAULT_SHEETS = 14;
+const TINY_MAX = 6;
+const HUGE_MIN = 30;
+const MIN_PER_SEAM = 1.5;
+
+export function gridFootprintMm(grid: Grid, paper: PaperId): { w: number; h: number } {
+  const p = PAPER[paper];
+  const [pw, ph] = grid.orientation === 'landscape' ? [p.h, p.w] : [p.w, p.h];
+  return { w: grid.cols * (pw - OVERLAP_MM) + OVERLAP_MM, h: grid.rows * (ph - OVERLAP_MM) + OVERLAP_MM };
+}
+
+/** Pick cols x rows (<= sheets) and orientation whose footprint aspect best matches the track. */
+export function chooseGrid(aspect: number, sheets: number, paper: PaperId): Grid {
+  let best: Grid = { cols: 1, rows: 1, orientation: 'portrait' };
+  let bestScore = Infinity;
+  for (const orientation of ['portrait', 'landscape'] as const) {
+    for (let cols = 1; cols <= sheets; cols++) {
+      for (let rows = 1; cols * rows <= sheets; rows++) {
+        const g: Grid = { cols, rows, orientation };
+        const f = gridFootprintMm(g, paper);
+        const score = Math.abs(Math.log(f.w / f.h / aspect)) + 0.05 * (sheets - cols * rows);
+        if (score < bestScore) { bestScore = score; best = g; }
+      }
+    }
+  }
+  return best;
+}
+
+export type SizeEvaluation = {
+  verdict: 'ok' | 'warn' | 'block';
+  grid: Grid;
+  footprint: { w: number; h: number };
+  messages: string[];
+  stats: { sheets: number; floorCm: [number, number]; tapingMinutes: number; inkPercent?: number };
+  simplified: SimplifyResult;
+};
+
+export function evaluateSize(track: Track, sheets: number, paper: PaperId): SizeEvaluation {
+  const b = bounds(track.centerline);
+  const aspect = (b.maxX - b.minX) / Math.max(b.maxY - b.minY, 1e-9);
+  const grid = chooseGrid(aspect, sheets, paper);
+  const footprint = gridFootprintMm(grid, paper);
+  const simplified = simplifyTrack(track, footprint.w, footprint.h);
+  const used = grid.cols * grid.rows;
+  const floorCm: [number, number] = [Math.round(footprint.w / 10), Math.round(footprint.h / 10)];
+  const seams = (grid.cols - 1) * grid.rows + (grid.rows - 1) * grid.cols;
+  const tapingMinutes = Math.round(seams * MIN_PER_SEAM);
+  const messages: string[] = [];
+  let verdict: SizeEvaluation['verdict'] = 'ok';
+  const { loss } = simplified;
+
+  if (!loss.feasible) {
+    verdict = 'block';
+    messages.push(
+      loss.reason === 'radius'
+        ? `Too small to drive: even after smoothing, the tightest bend is ${Math.round(loss.tightestRadiusMm)} mm and toy cars need at least 130 mm. Add sheets.`
+        : `Too short to be a track: only ${Math.round(loss.lengthMm)} mm of road fits. Add sheets.`,
+    );
+  } else if (sheets <= TINY_MAX) {
+    verdict = 'warn';
+    messages.push(
+      `Tiny (${used} sheets): ${loss.cornersDropped} corner(s) were dropped or merged and the tightest bend is ${Math.round(loss.tightestRadiusMm)} mm. Expect a rougher shape.`,
+    );
+  } else if (sheets >= HUGE_MIN) {
+    verdict = 'warn';
+    messages.push(
+      `Huge (${used} sheets): needs a clear floor of ${floorCm[0]} × ${floorCm[1]} cm and about ${tapingMinutes} minutes of taping, plus lots of ink.`,
+    );
+  }
+  return { verdict, grid, footprint, messages, stats: { sheets: used, floorCm, tapingMinutes }, simplified };
+}
