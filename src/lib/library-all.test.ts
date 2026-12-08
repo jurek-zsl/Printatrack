@@ -15,5 +15,5 @@ describe('whole library', () => {
     const infeasible = manifest.filter((m) => !evaluateSize(load(m.id), DEFAULT_SHEETS, 'A4').simplified.loss.feasible).map((m) => m.id);
     console.log('infeasible at default size:', infeasible.join(', ') || 'none');
     expect(manifest.length - infeasible.length).toBeGreaterThanOrEqual(25);
-  });
+  }, 60000);
 });

@@ -50,6 +50,34 @@ export function violators(poly: Pt[], minR: number): number[] {
   return bad;
 }
 
+/**
+ * Make room for tight corners by widening them instead of deleting them: any edge too short for the arcs at its
+ * ends is stretched (a narrow hairpin fattens), while a weak pull keeps every corner near where it really is.
+ */
+export function widenCorners(poly: Pt[], minR: number, { spare = 2.15, release = false } = {}, rounds = 200): Pt[] {
+  const n = poly.length;
+  const p = poly.map((v): Pt => [v[0], v[1]]);
+  const arc = (i: number) => minR * Math.tan(Math.min(turnAngle(p[(i - 1 + n) % n], p[i], p[(i + 1) % n]), SHARP) / 2);
+  for (let round = 0; round < rounds; round++) {
+    let moved = false;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const need = spare * Math.max(arc(i), arc(j)); // 2 is enough; the extra offsets the pull back
+      const len = dist(p[i], p[j]);
+      if (len >= need || len === 0) continue;
+      moved = true;
+      const push = ((need - len) / len) * 0.25;
+      const dx = (p[j][0] - p[i][0]) * push, dy = (p[j][1] - p[i][1]) * push;
+      p[i] = [p[i][0] - dx, p[i][1] - dy];
+      p[j] = [p[j][0] + dx, p[j][1] + dy];
+    }
+    if (!moved) break;
+    if (release && round >= rounds / 2) continue; // let go and only widen
+    for (let i = 0; i < n; i++) p[i] = [p[i][0] + (poly[i][0] - p[i][0]) * 0.03, p[i][1] + (poly[i][1] - p[i][1]) * 0.03];
+  }
+  return p;
+}
+
 /** Replace very sharp corners (hairpins) by two gentler ones when the edges are long enough. */
 export function splitSharp(poly: Pt[], minR: number): Pt[] {
   const n = poly.length;

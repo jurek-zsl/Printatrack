@@ -1,5 +1,5 @@
 import { bounds, dedupeClosed, length, radiusAt, resample, smoothClosed } from './geometry';
-import { douglasPeuckerClosed, filletPath, splitSharp, violators } from './toyize';
+import { douglasPeuckerClosed, filletPath, splitSharp, violators, widenCorners } from './toyize';
 import { MIN_RADIUS_MM, ROAD_WIDTH_MM } from './units';
 import type { Pt, Track } from './types';
 
@@ -25,7 +25,7 @@ export type SimplifyResult = {
 const FIT_MARGIN_MM = ROAD_WIDTH_MM / 2 + 16; // room for curbs, gravel and corner badges at the mat edge
 const REAL_CROSSING_FRAC = 0.1; // an overpass joins parts of the track far apart along its length
 const STEP_MM = 8;
-const DP_EPS_MM = 12; // coarse starting detail: bigger = fewer, longer edges = more hand-drawn
+const DP_EPS_MM = [12, 8, 3]; // coarse starting detail: bigger = fewer, longer edges = more hand-drawn
 const MIN_LENGTH_MM = 600; // of 50 mm-road track: below this it is not a circuit
 const CORNER_RADIUS_MM = 400;
 
@@ -67,7 +67,11 @@ export function findCrossings(pts: Pt[], minSepFrac = 0): Pt[] {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue; // adjacent across the seam
       if (Math.min(j - i, n - (j - i)) < minSepFrac * n) continue;
-      const x = segIntersect(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]);
+      const a = pts[i], b = pts[(i + 1) % n], c = pts[j], d = pts[(j + 1) % n];
+      // cheap rejection first: most segment pairs are nowhere near each other
+      if (Math.max(c[0], d[0]) < Math.min(a[0], b[0]) || Math.min(c[0], d[0]) > Math.max(a[0], b[0])) continue;
+      if (Math.max(c[1], d[1]) < Math.min(a[1], b[1]) || Math.min(c[1], d[1]) > Math.max(a[1], b[1])) continue;
+      const x = segIntersect(a, b, c, d);
       if (x && !found.some((f) => Math.hypot(f[0] - x[0], f[1] - x[1]) < ROAD_WIDTH_MM)) found.push(x);
     }
   }
@@ -91,7 +95,7 @@ function deviation(source: Pt[], road: Pt[]): number {
   return Math.sqrt(worst);
 }
 
-function attempt(track: Track, targetW: number, targetH: number, minR: number, cut: number): SimplifyResult {
+function attempt(track: Track, targetW: number, targetH: number, minR: number, cut: number, widen: Widen, eps: number): SimplifyResult {
   const src = fromLeftmost(dedupeClosed(track.centerline));
   const fitted = fit(src, targetW, targetH);
   let pts = fitted.pts;
@@ -106,7 +110,8 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number, c
 
   // 1. keep only the corners that matter, 2. drop/split any that cannot be rounded with an arc >= minR,
   // 3. round every corner with an arc. Crossings are protected while we can.
-  let poly = douglasPeuckerClosed(dense, DP_EPS_MM);
+  let poly = douglasPeuckerClosed(dense, eps);
+  if (widen) poly = widenCorners(splitSharp(poly, minR), minR, widen);
   for (let guard = 0; guard < 4000 && poly.length > 3; guard++) {
     poly = splitSharp(poly, minR);
     const bad = violators(poly, minR);
@@ -117,7 +122,7 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number, c
     };
     bad.sort((x, y) => area(x) - area(y));
     const without = (i: number) => poly.filter((_, k) => k !== i);
-    const keepsCrossings = bad.find((i) => poly.length < 5 || findCrossings(without(i), REAL_CROSSING_FRAC).length >= crossingsBefore);
+    const keepsCrossings = bad.find((i) => crossingsBefore === 0 || poly.length < 5 || findCrossings(without(i), REAL_CROSSING_FRAC).length >= crossingsBefore);
     poly = without(keepsCrossings ?? bad[0]);
   }
   const rounded = filletPath(poly, minR);
@@ -128,17 +133,18 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number, c
   if (tightest < minR - 1) reason = 'radius';
   else if (lengthMm < MIN_LENGTH_MM) reason = 'length';
 
+  const crossings = findCrossings(pts, REAL_CROSSING_FRAC);
   return {
     centerline: pts,
     scale,
     ...(track.start ? { start: fitted.map(track.start) } : {}),
     ...(track.turns ? { turns: track.turns.map(fitted.map) } : {}),
-    crossings: findCrossings(pts, REAL_CROSSING_FRAC),
+    crossings,
     crossingsBefore,
     loss: {
       cornersDropped: Math.max(0, cornersBefore - countCorners(pts)),
       tightestRadiusMm: tightest,
-      overlapMm: roadOverlapMm(pts, findCrossings(pts, REAL_CROSSING_FRAC)),
+      overlapMm: roadOverlapMm(pts, crossings),
       deviationMm: Math.round(deviation(loop, pts)),
       lengthMm,
       feasible: reason === undefined,
@@ -147,22 +153,39 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number, c
   };
 }
 
-/** Radius floors tried in order: preferred, then progressively tighter "push gently" bends before giving up. */
+/** Radius floors tried in order: preferred, then progressively tighter "push gently" bends. */
 const FLOOR_LADDER = [1, 0.75, 0.55];
 const CUTS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875];
+// how tight corners are made drivable before any is dropped; each suits different circuits, so all are tried
+type Widen = { spare?: number; release?: boolean } | null;
+const WIDEN: Widen[] = [null, { spare: 2.15 }, { spare: 2.05 }, { spare: 2.05, release: true }];
+const FAITHFUL_MM = 2 * ROAD_WIDTH_MM; // gentle bends are kept while no part of the circuit strays further than this
+const FAITHFUL_OVERLAP_MM = 60; // ...and the road hardly runs over itself
+
+const GOOD_ENOUGH_MM = ROAD_WIDTH_MM; // drivable, right crossings, no overlap, within one road width of the real shape
+
+/** Lower is better: drivable first, then the right crossings, then closeness to the real shape and road not on itself. */
+const score = (r: SimplifyResult) =>
+  (r.loss.feasible ? 0 : 1e9) + Math.abs(r.crossingsBefore - r.crossings.length) * 1e6 + r.loss.deviationMm + 0.3 * r.loss.overlapMm;
 
 export function simplifyTrack(track: Track, targetW: number, targetH: number, opts: { minRadius?: number } = {}): SimplifyResult {
   const base = opts.minRadius ?? MIN_RADIUS_MM;
-  let last: SimplifyResult | undefined;
+  let best: SimplifyResult | undefined;
   for (const f of FLOOR_LADDER) {
-    // the result depends on where the loop is cut open, so try several cuts and keep the most faithful one
-    const tries = CUTS.map((cut) => attempt(track, targetW, targetH, base * f, cut));
-    const score = (r: SimplifyResult) => (r.loss.feasible ? 0 : 1e9) + Math.max(0, r.crossingsBefore - r.crossings.length) * 1e6 + r.loss.deviationMm;
-    last = tries.reduce((best, r) => (score(r) < score(best) ? r : best));
-    last.loss.radiusFloorMm = base * f;
-    if (last.loss.feasible) return last;
+    // the result depends on where the loop is cut open and how much detail is kept, so try several and keep the best
+    for (const widen of WIDEN) {
+      for (const eps of DP_EPS_MM) {
+        for (const cut of CUTS) {
+          const r = attempt(track, targetW, targetH, base * f, cut, widen, eps);
+          r.loss.radiusFloorMm = base * f;
+          if (!best || score(r) < score(best)) best = r;
+          if (r.loss.overlapMm === 0 && score(r) <= GOOD_ENOUGH_MM) return r; // no need to search on: this keeps big mats quick
+        }
+      }
+    }
+    if (best!.loss.feasible && best!.loss.deviationMm <= FAITHFUL_MM && best!.loss.overlapMm <= FAITHFUL_OVERLAP_MM) break;
   }
-  return last!;
+  return best!;
 }
 
 /**
@@ -179,7 +202,8 @@ export function roadOverlapMm(pts: Pt[], crossings: Pt[]): number {
     if (nearCrossing(pts[i])) continue;
     for (let j = i + minSep; j < n; j++) {
       if (n - (j - i) < minSep) continue;
-      if (Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) < 0.9 * ROAD_WIDTH_MM && !nearCrossing(pts[j])) { bad++; break; }
+      const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1];
+      if (dx * dx + dy * dy < (0.9 * ROAD_WIDTH_MM) ** 2 && !nearCrossing(pts[j])) { bad++; break; }
     }
   }
   return Math.round(bad * step);

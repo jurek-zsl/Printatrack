@@ -80,3 +80,16 @@ describe('findCrossings', () => {
     expect(findCrossings(figure8(1000), 0.1)).toHaveLength(1);
   });
 });
+
+import { violators, widenCorners } from './toyize';
+
+describe('widenCorners', () => {
+  it('fattens a hairpin too narrow to drive instead of losing its length', () => {
+    const hairpin: Pt[] = [[0, 0], [300, 0], [300, 500], [340, 500], [340, 0], [640, 0], [640, -200], [0, -200]];
+    expect(violators(hairpin, 40).length).toBeGreaterThan(0);
+    const wide = widenCorners(hairpin, 40);
+    expect(violators(wide, 40)).toHaveLength(0);
+    expect(wide[2][1]).toBeGreaterThan(470);
+    expect(wide[3][0] - wide[2][0]).toBeGreaterThanOrEqual(79);
+  });
+});
