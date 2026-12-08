@@ -56,3 +56,35 @@ describe('track dressing', () => {
     expect(sceneToSvg(buildScene(simp(), 'color', FP, meta))).toContain('<text');
   });
 });
+
+describe('real start line and official turns', () => {
+  // ellipse in source order: start at the bottom (index 50), turns at right, top, left
+  const track = (): Track => ({ ...mk(ellipse(1000, 450)), start: [0, 450], turns: [[-1000, 0], [0, -450], [1000, 0]] });
+  const build = (theme: 'color' | 'mono') => { const r = simplifyTrack(track(), FP.w, FP.h); return { r, s: buildScene(r, theme, FP, meta) }; };
+  const centre = (l: { paths: Pt[][] }) => { const all = l.paths.flat(); return [all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length]; };
+
+  for (const theme of ['color', 'mono'] as const) {
+    it(`${theme}: puts the chequered line at the start point, not on the longest straight`, () => {
+      const { r, s } = build(theme);
+      const [x, y] = centre(layer(s, 'startFinish')!);
+      expect(Math.hypot(x - r.start![0], y - r.start![1])).toBeLessThan(15);
+    });
+    it(`${theme}: numbers exactly the official turns, in order, next to their positions`, () => {
+      const { r, s } = build(theme);
+      const texts = layer(s, 'cornerNumbers')!.texts!;
+      expect(texts.map((t) => t.s)).toEqual(['1', '2', '3']);
+      texts.forEach((t, i) => expect(Math.hypot(t.x - r.turns![i][0], t.y - r.turns![i][1])).toBeLessThan(130));
+    });
+  }
+  it('arrows point the way the source points run', () => {
+    const { r, s } = build('color');
+    const mid: Pt = [FP.w / 2, FP.h / 2];
+    // source ellipse runs clockwise on screen (y down), so every arrow tip leads its tail clockwise
+    for (const [l, tip, rr] of layer(s, 'arrows')!.paths) {
+      const tail: Pt = [(l[0] + rr[0]) / 2, (l[1] + rr[1]) / 2];
+      const cross = (tail[0] - mid[0]) * (tip[1] - tail[1]) - (tail[1] - mid[1]) * (tip[0] - tail[0]);
+      expect(cross).toBeGreaterThan(0);
+    }
+    expect(r.start).toBeTruthy();
+  });
+});

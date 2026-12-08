@@ -107,7 +107,7 @@ export default function Page() {
             {error && <p className="caution"><b>Error</b>{error}</p>}
           </section>
         </aside>
-        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} centerline={evaluation?.simplified.centerline} scale={evaluation?.scale} carScale={carScale} /> : <p className="loading">Loading circuits…</p>}</div>
+        <div className="stage">{scene ? <Preview scene={scene} sheets={tiles} centerline={evaluation?.simplified.centerline} start={evaluation?.simplified.start} scale={evaluation?.scale} carScale={carScale} /> : <p className="loading">Loading circuits…</p>}</div>
       </main>
 
       <footer>

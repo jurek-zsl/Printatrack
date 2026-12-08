@@ -7,11 +7,14 @@ export type SimplifyResult = {
   centerline: Pt[];
   scale: number; // final mm per metre of the source track
   crossings: Pt[];
+  start?: Pt; // start line in mat mm
+  turns?: Pt[]; // official turns in mat mm
   crossingsBefore: number; // crossings in the source track (after fitting)
   loss: {
     cornersDropped: number;
     tightestRadiusMm: number;
     overlapMm: number; // road that runs closer to itself than one road width
+    deviationMm: number; // furthest any part of the real circuit ends up from the printed road
     lengthMm: number;
     feasible: boolean;
     radiusFloorMm?: number; // the floor that finally worked (below the preferred minimum = tight bends)
@@ -27,13 +30,14 @@ const MIN_LENGTH_MM = 600; // of 50 mm-road track: below this it is not a circui
 const CORNER_RADIUS_MM = 400;
 
 /** Uniformly scale and centre pts so they fit the footprint minus half a road width on each side. */
-function fit(pts: Pt[], w: number, h: number): { pts: Pt[]; factor: number } {
+function fit(pts: Pt[], w: number, h: number): { pts: Pt[]; factor: number; map: (p: Pt) => Pt } {
   const b = bounds(pts);
   const bw = Math.max(b.maxX - b.minX, 1e-9), bh = Math.max(b.maxY - b.minY, 1e-9);
   const factor = Math.min((w - 2 * FIT_MARGIN_MM) / bw, (h - 2 * FIT_MARGIN_MM) / bh);
   const ox = (w - bw * factor) / 2 - b.minX * factor;
   const oy = (h - bh * factor) / 2 - b.minY * factor;
-  return { pts: pts.map(([x, y]) => [x * factor + ox, y * factor + oy] as Pt), factor };
+  const map = ([x, y]: Pt): Pt => [x * factor + ox, y * factor + oy];
+  return { pts: pts.map(map), factor, map };
 }
 
 export function countCorners(pts: Pt[]): number {
@@ -70,11 +74,32 @@ export function findCrossings(pts: Pt[], minSepFrac = 0): Pt[] {
   return found;
 }
 
-function attempt(track: Track, targetW: number, targetH: number, minR: number): SimplifyResult {
-  const src = dedupeClosed(track.centerline);
-  let { pts, factor } = fit(src, targetW, targetH);
+/** Simplification depends on where the loop is cut, so cut at a fixed geometric point, not at the start line. */
+function fromLeftmost(pts: Pt[]): Pt[] {
+  const i = pts.reduce((best, p, k) => (p[0] < pts[best][0] || (p[0] === pts[best][0] && p[1] < pts[best][1]) ? k : best), 0);
+  return [...pts.slice(i), ...pts.slice(0, i)];
+}
+
+/** How far the furthest part of the real (fitted) circuit is from the simplified road. */
+function deviation(source: Pt[], road: Pt[]): number {
+  let worst = 0;
+  for (let i = 0; i < source.length; i += 2) {
+    let best = Infinity;
+    for (const q of road) { const d = (source[i][0] - q[0]) ** 2 + (source[i][1] - q[1]) ** 2; if (d < best) best = d; }
+    if (best > worst) worst = best;
+  }
+  return Math.sqrt(worst);
+}
+
+function attempt(track: Track, targetW: number, targetH: number, minR: number, cut: number): SimplifyResult {
+  const src = fromLeftmost(dedupeClosed(track.centerline));
+  const fitted = fit(src, targetW, targetH);
+  let pts = fitted.pts;
+  const factor = fitted.factor;
   let scale = factor;
-  const dense = resample(pts, STEP_MM);
+  const loop = resample(pts, STEP_MM);
+  const k = Math.floor(cut * loop.length);
+  const dense = [...loop.slice(k), ...loop.slice(0, k)];
   // Count crossings on the coarse outline so tiny kinks in the source data aren't mistaken for real overpasses.
   const crossingsBefore = findCrossings(dense, REAL_CROSSING_FRAC).length;
   const cornersBefore = countCorners(smoothClosed(dense, 3));
@@ -106,12 +131,15 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number): 
   return {
     centerline: pts,
     scale,
+    ...(track.start ? { start: fitted.map(track.start) } : {}),
+    ...(track.turns ? { turns: track.turns.map(fitted.map) } : {}),
     crossings: findCrossings(pts, REAL_CROSSING_FRAC),
     crossingsBefore,
     loss: {
       cornersDropped: Math.max(0, cornersBefore - countCorners(pts)),
       tightestRadiusMm: tightest,
       overlapMm: roadOverlapMm(pts, findCrossings(pts, REAL_CROSSING_FRAC)),
+      deviationMm: Math.round(deviation(loop, pts)),
       lengthMm,
       feasible: reason === undefined,
       ...(reason ? { reason } : {}),
@@ -121,12 +149,16 @@ function attempt(track: Track, targetW: number, targetH: number, minR: number): 
 
 /** Radius floors tried in order: preferred, then progressively tighter "push gently" bends before giving up. */
 const FLOOR_LADDER = [1, 0.75, 0.55];
+const CUTS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875];
 
 export function simplifyTrack(track: Track, targetW: number, targetH: number, opts: { minRadius?: number } = {}): SimplifyResult {
   const base = opts.minRadius ?? MIN_RADIUS_MM;
   let last: SimplifyResult | undefined;
   for (const f of FLOOR_LADDER) {
-    last = attempt(track, targetW, targetH, base * f);
+    // the result depends on where the loop is cut open, so try several cuts and keep the most faithful one
+    const tries = CUTS.map((cut) => attempt(track, targetW, targetH, base * f, cut));
+    const score = (r: SimplifyResult) => (r.loss.feasible ? 0 : 1e9) + Math.max(0, r.crossingsBefore - r.crossings.length) * 1e6 + r.loss.deviationMm;
+    last = tries.reduce((best, r) => (score(r) < score(best) ? r : best));
     last.loss.radiusFloorMm = base * f;
     if (last.loss.feasible) return last;
   }

@@ -9,4 +9,6 @@ export type Track = {
   centerline: Pt[]; // metres on disk
   closed: true;
   crossings: Pt[];
+  start?: Pt; // real start/finish line; centerline runs in racing direction
+  turns?: Pt[]; // official turn positions, turn 1 first
 };

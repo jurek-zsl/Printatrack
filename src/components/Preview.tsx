@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sceneToSvg, type Scene } from '@/lib/scene';
 import type { Sheet } from '@/lib/tiler';
 import type { Pt } from '@/lib/types';
-import { startOnStraight } from '@/lib/themes/dress';
+import { layoutStart } from '@/lib/themes/dress';
 import { makeRoute, cornerSpeedFactor, carSpec, carMinRadiusMm, minDrivableRoadMm, CAR_LENGTH_MM, CAR_WIDTH_MM, type CarScale } from '@/lib/car';
 
 const COLOURS = ['#ff3b1f', '#ffc400', '#19a8ff', '#9be22a'];
@@ -29,12 +29,12 @@ function Car({ colour }: { colour: string }) {
 }
 
 /** `centerline` is in virtual mm (road = 50 mm); `scale` converts it to the scene's real mm. */
-export function Preview({ scene, sheets, centerline, scale = 1, carScale = '1:64' }: { scene: Scene; sheets: Sheet[]; centerline?: Pt[]; scale?: number; carScale?: CarScale }) {
+export function Preview({ scene, sheets, centerline, scale = 1, carScale = '1:64', start }: { start?: Pt; scene: Scene; sheets: Sheet[]; centerline?: Pt[]; scale?: number; carScale?: CarScale }) {
   const spec = carSpec(carScale);
   const k = spec.lengthMm / CAR_LENGTH_MM; // the car is drawn at 1:64 size and scaled
   const route = useMemo(
-    () => (centerline && centerline.length > 3 ? makeRoute(startOnStraight(centerline).path.map((p) => [p[0] * scale, p[1] * scale] as Pt)) : null),
-    [centerline, scale],
+    () => (centerline && centerline.length > 3 ? makeRoute(layoutStart(centerline, start).path.map((p) => [p[0] * scale, p[1] * scale] as Pt)) : null),
+    [centerline, scale, start],
   );
   const carFits = scene.roadWidthMm >= minDrivableRoadMm(spec);
   const lanes = Math.max(1, Math.floor(scene.roadWidthMm / (spec.widthMm + 6 * k)));

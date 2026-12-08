@@ -61,3 +61,11 @@ See [`docs/superpowers/specs`](docs/superpowers/specs) and [`docs/superpowers/pl
 ## Data and credits
 
 Circuit geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Circuit names are used descriptively; Printatrack is not affiliated with any racing series.
+
+## Direction, start line and turn numbers
+
+After adding or rebuilding circuits, run `npx tsx scripts/fetch-osm.ts` and then `npx tsx scripts/annotate-tracks.ts`.
+Lap direction and the official turn count are kept by hand in `scripts/circuit-facts.ts`. The start line comes from the
+OSM start marker, or else the middle of the pit lane. Turn positions are real where OSM numbers them (COTA, Imola,
+Mugello, Portimão, Road America) or where checked by hand (Red Bull Ring). Elsewhere they are estimated from the
+biggest bends, so some numbers can sit on the wrong corner.

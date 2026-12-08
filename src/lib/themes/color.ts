@@ -3,13 +3,13 @@ import { ROAD_WIDTH_MM } from '../units';
 import type { Layer } from '../scene';
 import type { SimplifyResult } from '../simplify';
 import type { Pt } from '../types';
-import { HALF, add, arrows, corners, disc, frame, nearest, outside, outsidePath, quad, rng, startFinish, startOnStraight, type Meta } from './dress';
+import { HALF, add, arrows, corners, disc, frame, nearest, outside, outsidePath, quad, rng, startFinish, layoutStart, turnMarks, type Meta } from './dress';
 
 type Blocker = { c: Pt; r: number };
 const stripe = (fp: { w: number; h: number }, y: number, hgt: number): Pt[] => [[0, y], [fp.w, y], [fp.w, Math.min(fp.h, y + hgt)], [0, Math.min(fp.h, y + hgt)]];
 
 export function colorLayers(s: SimplifyResult, fp: { w: number; h: number }, meta: Meta): Layer[] {
-  const { path: c, halfRunMm } = startOnStraight(s.centerline);
+  const { path: c, halfRunMm } = layoutStart(s.centerline, s.start);
   const n = c.length;
   const step = length(c, true) / n;
   const inFp = (p: Pt, m: number) => p[0] > m && p[0] < fp.w - m && p[1] > m && p[1] < fp.h - m;
@@ -86,16 +86,14 @@ export function colorLayers(s: SimplifyResult, fp: { w: number; h: number }, met
 
   // ---- numbered corners
   const badges: Pt[][] = [], nums: { x: number; y: number; s: string; size: number }[] = [];
-  let num = 0;
-  for (const k of cs) {
+  // the number is the turn's own, so a badge with no room never renumbers the rest
+  for (const [i, k] of turnMarks(c, s.turns).entries()) {
     const ok = (q: Pt) => inFp(q, 10) && nearest(q, c) >= HALF + 12 && !blockers.some((b) => Math.hypot(b.c[0] - q[0], b.c[1] - q[1]) < b.r + 8);
-    let q = outside(c, k, HALF + 54);
-    if (!ok(q)) q = outside(c, k, HALF + 30);
-    if (!ok(q)) q = outside(c, k, -(HALF + 30)); // inside of the bend
-    if (!ok(q)) continue;
-    num++;
+    // as close to its own bend as there is room, outside first, so it is clear which corner it numbers
+    const q = [16, -16, 24, -24, 38, -38, 54].map((d) => outside(c, k, Math.sign(d) * (HALF + Math.abs(d)))).find(ok);
+    if (!q) continue;
     badges.push(disc(q, 7.5, 16));
-    nums.push({ x: q[0], y: q[1], s: String(num), size: 9 });
+    nums.push({ x: q[0], y: q[1], s: String(i + 1), size: 9 });
     blockers.push({ c: q, r: 12 });
   }
 

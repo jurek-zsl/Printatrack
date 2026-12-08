@@ -21,6 +21,8 @@ export function validateTrack(raw: any): Track {
     centerline,
     closed: true,
     crossings: Array.isArray(raw.crossings) ? raw.crossings : [],
+    ...(Array.isArray(raw.start) ? { start: raw.start as Pt } : {}),
+    ...(Array.isArray(raw.turns) ? { turns: raw.turns as Pt[] } : {}),
   };
 }
 

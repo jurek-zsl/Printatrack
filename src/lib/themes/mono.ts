@@ -2,23 +2,20 @@ import { offsetClosed } from '../geometry';
 import type { Layer } from '../scene';
 import type { SimplifyResult } from '../simplify';
 import type { Pt } from '../types';
-import { HALF, arrows, corners, disc, frame, nearest, outside, startFinish, startOnStraight, type Meta } from './dress';
+import { HALF, arrows, disc, frame, layoutStart, nearest, outside, startFinish, turnMarks, type Meta } from './dress';
 
 /** Ink-saver: white page, thin black line art, start line, arrows and numbered corners. */
 export function monoLayers(s: SimplifyResult, fp: { w: number; h: number }, meta: Meta): Layer[] {
-  const { path: c, halfRunMm } = startOnStraight(s.centerline);
+  const { path: c, halfRunMm } = layoutStart(s.centerline, s.start);
   const sf = startFinish(c, halfRunMm, { dark: '#111111', light: '#ffffff' });
   const { p: sp } = frame(c, 0);
   const rings: Pt[][] = [], nums: { x: number; y: number; s: string; size: number }[] = [];
-  let num = 0;
-  for (const k of corners(c)) {
+  for (const [i, k] of turnMarks(c, s.turns).entries()) {
     const ok = (q: Pt) => q[0] > 10 && q[0] < fp.w - 10 && q[1] > 10 && q[1] < fp.h - 10 && nearest(q, c) >= HALF + 9;
-    let q = outside(c, k, HALF + 22);
-    if (!ok(q)) q = outside(c, k, -(HALF + 22));
-    if (!ok(q)) continue;
-    num++;
+    const q = [14, -14, 22, -22, 38, -38].map((d) => outside(c, k, Math.sign(d) * (HALF + Math.abs(d)))).find(ok);
+    if (!q) continue;
     rings.push([...disc(q, 7, 16), disc(q, 7, 16)[0]]);
-    nums.push({ x: q[0], y: q[1], s: String(num), size: 8.5 });
+    nums.push({ x: q[0], y: q[1], s: String(i + 1), size: 8.5 });
   }
   return [
     { id: 'background', kind: 'fill', paths: [[[0, 0], [fp.w, 0], [fp.w, fp.h], [0, fp.h]]], color: '#ffffff' },

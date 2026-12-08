@@ -68,6 +68,24 @@ export function startOnStraight(path: Pt[]): { path: Pt[]; halfRunMm: number } {
   return { path: [...path.slice(mid), ...path.slice(0, mid)], halfRunMm: (best / 2) * step };
 }
 
+const nearestIndex = (p: Pt, path: Pt[]) => path.reduce((best, q, i) => (dist(p, q) < dist(p, path[best]) ? i : best), 0);
+
+/** Rotate so index 0 is the real start line; without one, fall back to the longest straight. */
+export function layoutStart(path: Pt[], start?: Pt): { path: Pt[]; halfRunMm: number } {
+  if (!start) return startOnStraight(path);
+  const i = nearestIndex(start, path);
+  const rot = [...path.slice(i), ...path.slice(0, i)];
+  const n = rot.length;
+  // straight road available both sides of the line (for the grid, pits and stand)
+  const run = (dir: 1 | -1) => {
+    const a = frame(rot, 0).t;
+    let k = 1;
+    while (k < n / 2) { const b = frame(rot, (dir * k + n) % n).t; if (a[0] * b[0] + a[1] * b[1] < 0.97) break; k++; }
+    return k;
+  };
+  return { path: rot, halfRunMm: Math.min(run(1), run(-1)) * (length(rot, true) / n) };
+}
+
 export function nearest(p: Pt, pts: Pt[], skip?: (i: number) => boolean): number {
   let m = Infinity;
   for (let i = 0; i < pts.length; i++) { if (skip?.(i)) continue; const d = dist(p, pts[i]); if (d < m) m = d; }
@@ -136,6 +154,18 @@ export function corners(path: Pt[]): Corner[] {
     })
     .filter((c) => c.index < n)
     .sort((x, y) => x.index - y.index);
+}
+
+/** Bends to number: the circuit's official turns when known, otherwise every detected bend. */
+export function turnMarks(path: Pt[], turns?: Pt[]): Corner[] {
+  if (!turns?.length) return corners(path);
+  const n = path.length;
+  return turns.map((q) => {
+    const index = nearestIndex(q, path);
+    const a = path[(index - 5 + n) % n], b = path[index], c = path[(index + 5) % n];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    return { index, idxs: [index], sign: (cross >= 0 ? 1 : -1) as 1 | -1 };
+  });
 }
 
 /** Position `d` mm to the outside of the bend at path[idx]. */
