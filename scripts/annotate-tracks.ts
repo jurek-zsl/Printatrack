@@ -1,14 +1,17 @@
 /**
  * Adds racing direction, start line and official turns to public/tracks/*.json, using OSM data cached in OSM_DIR
- * (one <id>.json of Overpass `out geom` elements per circuit). Safe to re-run.
+ * (one <id>.json of Overpass `out geom` elements per circuit) and MultiViewer data in .cache/mv. Safe to re-run.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { FACTS } from './circuit-facts';
-import { despike, findTurns, pointAt, project, signedArea, startAt } from './turns';
+import { MV_CIRCUITS, alignTrace, cornerPoints, type MvCorner } from './multiviewer';
+import { TRACKS } from './tracks.config';
+import { despike, findTurns, project, signedArea, splice, startAt } from './turns';
+import { length } from '../src/lib/geometry';
 import type { Pt } from '../src/lib/types';
 
 type LL = { lat: number; lon: number };
-type El = { type: string; tags?: Record<string, string>; geometry?: LL[]; lat?: number; lon?: number; members?: { type: string; role: string; geometry?: LL[]; lat?: number; lon?: number }[] };
+type El = { id?: number; type: string; tags?: Record<string, string>; geometry?: LL[]; lat?: number; lon?: number; members?: { type: string; role: string; geometry?: LL[]; lat?: number; lon?: number }[] };
 
 const DIR = process.env.OSM_DIR ?? '.cache/osm';
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -120,7 +123,7 @@ function mappedTurns(elements: El[], line: Pt[], to: (g: LL) => Pt, expected: nu
   return turns.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as Pt);
 }
 
-const manifest = JSON.parse(readFileSync('public/tracks/manifest.json', 'utf8')) as { id: string }[];
+const manifest = JSON.parse(readFileSync('public/tracks/manifest.json', 'utf8')) as { id: string; lengthKm: number }[];
 for (const { id } of manifest) {
   const file = `public/tracks/${id}.json`;
   const track = JSON.parse(readFileSync(file, 'utf8'));
@@ -130,6 +133,12 @@ for (const { id } of manifest) {
   let line = despike(track.centerline as Pt[]);
   let to: (g: LL) => Pt;
   try { to = aligner(elements, line); } catch (e) { console.log(`✗ ${id}: ${(e as Error).message}`); continue; }
+  for (const wayId of TRACKS.find((c) => c.id === id)?.splice ?? []) {
+    line = splice(line, elements.find((e) => e.id === wayId)!.geometry!.map(to));
+  }
+  const mv = MV_CIRCUITS[id];
+  if (mv && !existsSync(`.cache/mv/${id}.json`)) { console.log(`✗ ${id}: no MultiViewer data (run fetch-multiviewer)`); continue; }
+  const official = mv ? (JSON.parse(readFileSync(`.cache/mv/${id}.json`, 'utf8')) as { x: number[]; y: number[]; corners: MvCorner[] }) : null;
 
   // direction: the known lap direction wins; OSM one-way tags decide figure-8s and are reported when they disagree
   const vote = onewayVote(elements, line, to);
@@ -138,16 +147,32 @@ for (const { id } of manifest) {
   const osm = vote === 0 ? 'no one-way data' : (vote < 0) === flip ? 'OSM agrees' : 'OSM DISAGREES';
   if (flip) line = [...line].reverse();
 
-  const start = findStart(elements, line, to);
+  let start = findStart(elements, line, to);
   if (start) line = startAt(line, start.p);
 
-  const mapped = mappedTurns(elements, line, to, fact.turns);
-  const guessed = findTurns(line, mapped?.length ?? fact.turns);
-  if (mapped && process.env.SCORE) {
-    const ok = mapped.filter((t, i) => guessed[i] && dist(t, guessed[i]) < 80).length;
-    console.log(`  guesser vs map for ${id}: ${ok}/${mapped.length} numbers on the right corner`);
+  let officialTurns: Pt[] | null = null;
+  let note = '';
+  if (official) {
+    const trace = official.x.map((x, i): Pt => [x, official.y[i]]);
+    const fit = alignTrace(trace, line);
+    // a timing line far from our start means the pit-lane guess picked the wrong straight
+    const lap = length(line, true);
+    const hit = project(fit.map(trace[0]), line);
+    const along = length([...line.slice(0, hit.i + 1), hit.at], false);
+    if (Math.min(along, lap - along) > 500) {
+      line = startAt(line, hit.at);
+      start = { p: line[0], how: 'MultiViewer timing line' };
+    }
+    officialTurns = cornerPoints(official.corners, fit, line);
+    note = `, fit ${fit.rmsM.toFixed(0)} m${fit.sameDirection ? '' : ', MULTIVIEWER RUNS THE OTHER WAY'}`;
   }
-  const turns = mapped ?? fact.at?.map((m) => pointAt(line, m)) ?? guessed;
-  writeFileSync(file, JSON.stringify({ ...track, centerline: line, ...(start ? { start: line[0] } : {}), turns }));
-  console.log(`✓ ${id}: ${flip ? 'reversed' : 'kept'} (${osm}, ${Math.round(vote)} m), start from ${start?.how ?? 'NOTHING'}, ${turns.length}/${fact.turns} turns (${mapped ? 'mapped' : fact.at ? 'hand-checked' : 'estimated'})`);
+
+  const mapped = officialTurns ? null : mappedTurns(elements, line, to, fact.turns);
+  const turns = officialTurns ?? mapped ?? findTurns(line, fact.turns);
+  const lengthKm = Math.round(length(line, true)) / 1000;
+  writeFileSync(file, JSON.stringify({ ...track, lengthKm, centerline: line, ...(start ? { start: line[0] } : {}), turns }));
+  const entry = manifest.find((m) => m.id === id)!;
+  entry.lengthKm = lengthKm;
+  console.log(`✓ ${id}: ${flip ? 'reversed' : 'kept'} (${osm}, ${Math.round(vote)} m), start from ${start?.how ?? 'NOTHING'}, ${turns.length}/${fact.turns} turns (${officialTurns ? 'MultiViewer' : mapped ? 'mapped' : 'estimated'}${note})`);
 }
+writeFileSync('public/tracks/manifest.json', JSON.stringify(manifest, null, 2));

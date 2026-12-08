@@ -37,19 +37,25 @@ export function startAt(line: Pt[], p: Pt): Pt[] {
   return [q, ...rest];
 }
 
-/** The point `m` metres along the lap from pts[0]. */
-export function pointAt(pts: Pt[], m: number): Pt {
-  let walked = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length];
-    const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (walked + seg >= m) {
-      const t = (m - walked) / (seg || 1);
-      return [Math.round((a[0] + t * (b[0] - a[0])) * 10) / 10, Math.round((a[1] + t * (b[1] - a[1])) * 10) / 10];
-    }
-    walked += seg;
+/** Swap the stretch of the lap between a side road's two ends for that road (a chicane the map stitching skipped). */
+export function splice(line: Pt[], way: Pt[]): Pt[] {
+  if (way.every((p) => project(p, line).d < 3)) return line; // already driven
+  const ends = [way[0], way[way.length - 1]];
+  if (ends.some((p) => project(p, line).d > 20)) throw new Error('spliced way does not touch the lap');
+  // rotate the lap to start at one end; the other end then splits it into the short stretch and the rest
+  let [from, to] = ends, part = way;
+  const nearest = (pts: Pt[], p: Pt) => pts.reduce((best, q, i) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(pts[best][0] - p[0], pts[best][1] - p[1]) ? i : best), 0);
+  let lap = startAt(line, from);
+  let j = nearest(startAt(lap, from), to);
+  if (j > lap.length / 2) {
+    [from, to] = [to, from];
+    part = [...way].reverse();
+    lap = startAt(line, from);
+    j = nearest(lap, to);
   }
-  return pts[0];
+  const end = part[part.length - 1];
+  const rest = lap.slice(j).filter((v, i) => i > 0 || Math.hypot(v[0] - end[0], v[1] - end[1]) > 0.5);
+  return [...part, ...rest];
 }
 
 const STEP_M = 5;

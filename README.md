@@ -64,8 +64,15 @@ Circuit geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/c
 
 ## Direction, start line and turn numbers
 
-After adding or rebuilding circuits, run `npx tsx scripts/fetch-osm.ts` and then `npx tsx scripts/annotate-tracks.ts`.
-Lap direction and the official turn count are kept by hand in `scripts/circuit-facts.ts`. The start line comes from the
-OSM start marker, or else the middle of the pit lane. Turn positions are real where OSM numbers them (COTA, Imola,
-Mugello, Portimão, Road America) or where checked by hand (Red Bull Ring). Elsewhere they are estimated from the
-biggest bends, so some numbers can sit on the wrong corner.
+After adding or rebuilding circuits, run `npx tsx scripts/fetch-osm.ts`, `npx tsx scripts/fetch-multiviewer.ts` and then
+`npx tsx scripts/annotate-tracks.ts`. Lap direction and the official turn count are kept by hand in
+`scripts/circuit-facts.ts`. The start line comes from the OSM start marker, or else the middle of the pit lane.
+
+Turn positions, by source:
+
+- 20 Formula 1 circuits: corner data from [MultiViewer](https://multiviewer.app), listed in `scripts/multiviewer.ts`.
+  It is an unofficial third-party source with no stated data licence that we know of, so check its terms before any
+  commercial use.
+- Mugello, Portimão and Road America: numbered in OpenStreetMap.
+- Brands Hatch, Daytona, Donington, Fuji, Indianapolis, Kyalami, Laguna Seca, Sebring, Sepang and Watkins Glen:
+  estimated from the biggest bends, so some numbers can sit on the wrong corner.

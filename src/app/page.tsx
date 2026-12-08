@@ -111,7 +111,7 @@ export default function Page() {
       </main>
 
       <footer>
-        <span>Track data © OpenStreetMap contributors (ODbL)</span>
+        <span>Track data © OpenStreetMap contributors (ODbL) · F1 corner numbers via MultiViewer</span>
         <span>Printed with <b>Printatrack</b></span>
       </footer>
     </>

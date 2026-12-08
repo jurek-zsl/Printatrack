@@ -1,4 +1,4 @@
-export type TrackConfig = { id: string; name: string; country: string; lat: number; lon: number; radiusM: number; realKm: number; names?: string; relation?: number };
+export type TrackConfig = { id: string; name: string; country: string; lat: number; lon: number; radiusM: number; realKm: number; splice?: number[]; names?: string; relation?: number };
 export const TRACKS: TrackConfig[] = [
   { id: 'suzuka', name: 'Suzuka', country: 'JP', lat: 34.8431, lon: 136.5408, radiusM: 2500, realKm: 5.807 },
   { id: 'monaco', name: 'Monaco', country: 'MC', lat: 43.7347, lon: 7.4206, radiusM: 2000, realKm: 3.337, relation: 148194 },
@@ -20,7 +20,7 @@ export const TRACKS: TrackConfig[] = [
   { id: "albert-park", name: "Albert Park", country: "AU", lat: -37.8497, lon: 144.968, radiusM: 3000, realKm: 5.278, relation: 280443 },
   { id: "sepang", name: "Sepang", country: "MY", lat: 2.7608, lon: 101.7381, radiusM: 3000, realKm: 5.543 },
   { id: "shanghai", name: "Shanghai", country: "CN", lat: 31.3389, lon: 121.2197, radiusM: 2500, realKm: 5.451 },
-  { id: "paul-ricard", name: "Paul Ricard", country: "FR", lat: 43.2506, lon: 5.7919, radiusM: 3000, realKm: 5.842 },
+  { id: "paul-ricard", name: "Paul Ricard", country: "FR", lat: 43.2506, lon: 5.7919, radiusM: 3000, realKm: 5.842, splice: [229454180] }, // the Mistral chicane F1 uses
   { id: "mugello", name: "Mugello", country: "IT", lat: 43.9975, lon: 11.3719, radiusM: 3000, realKm: 5.245 },
   { id: "laguna-seca", name: "Laguna Seca", country: "US", lat: 36.5844, lon: -121.7539, radiusM: 2000, realKm: 3.602 },
   { id: "road-america", name: "Road America", country: "US", lat: 43.7978, lon: -87.9897, radiusM: 3000, realKm: 6.515 },

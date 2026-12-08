@@ -22,6 +22,11 @@ async function fetchWays(c: TrackConfig): Promise<OsmWay[]> {
       nodes: m.geometry!.map(() => uid++), geometry: m.geometry!, tags: {},
     }));
   }
+  const cache = `.cache/osm/${c.id}.json`; // saved by fetch-osm, so a rebuild needs no network
+  if (existsSync(cache)) {
+    const ways = (JSON.parse(readFileSync(cache, 'utf8')) as (OsmWay & { type: string })[]).filter((w) => w.type === 'way' && w.nodes && w.tags?.highway === 'raceway');
+    if (ways.length) return ways;
+  }
   const sel = `way["highway"="raceway"]`;
   return overpass(`[out:json][timeout:60];${sel}(around:${c.radiusM},${c.lat},${c.lon});out geom;`);
 }
@@ -95,6 +100,9 @@ function chainInOrder(ways: OsmWay[]): Chain | null {
 type Chain = { ids: number[]; pts: { lat: number; lon: number }[] };
 const isPit = (w: OsmWay) => /pit/i.test(`${w.tags?.name ?? ''} ${w.tags?.service ?? ''}`) || w.tags?.service === 'pit_lane';
 
+/** Dirt, kart and penalty-lap ways sit beside the circuit and can sneak into a loop of the right length. */
+const isOffLayout = (w: OsmWay) => /unpaved|dirt|gravel/.test(w.tags?.surface ?? '') || /kart|long lap/i.test(`${w.tags?.sport ?? ''} ${w.tags?.name ?? ''}`);
+
 /** Depth-first search for a closed loop of ways whose length is closest to the real circuit length. */
 function bestLoop(ways: OsmWay[], realKm: number): Chain | null {
   let best: Chain | null = null;
@@ -148,8 +156,7 @@ async function main() {
   for (const c of TRACKS) {
     if (existsSync(`public/tracks/${c.id}.json`) && !process.env.FORCE) continue; // only fetch missing circuits
     let ways: OsmWay[];
-    try { ways = prepare((await fetchWays(c)).filter((w) => !isPit(w))); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
-    if (process.env.DEBUG_WAYS) writeFileSync(`/private/tmp/claude-501/s/206011787417/scratchpad/${c.id}-ways.json`, JSON.stringify(ways));
+    try { ways = prepare((await fetchWays(c)).filter((w) => !isPit(w) && !isOffLayout(w))); } catch (e) { console.error(`✗ ${c.id}: ${(e as Error).message}`); continue; }
     let loop = c.relation ? chainInOrder(ways) : bestLoop(ways, c.realKm);
     const lenOf = (l: Chain | null) => (l ? length(project(l.pts), true) / 1000 : Infinity);
     if (c.relation && Math.abs(lenOf(loop) - c.realKm) / c.realKm > 0.1) loop = bestLoop(prepare(ways, 70), c.realKm) ?? loop;

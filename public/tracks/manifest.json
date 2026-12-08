@@ -15,7 +15,7 @@
     "id": "barcelona",
     "name": "Barcelona-Catalunya",
     "country": "ES",
-    "lengthKm": 4.967
+    "lengthKm": 4.641
   },
   {
     "id": "brands-hatch",
@@ -99,7 +99,7 @@
     "id": "monaco",
     "name": "Monaco",
     "country": "MC",
-    "lengthKm": 3.324
+    "lengthKm": 3.317
   },
   {
     "id": "monza",
@@ -123,7 +123,7 @@
     "id": "paul-ricard",
     "name": "Paul Ricard",
     "country": "FR",
-    "lengthKm": 5.764
+    "lengthKm": 5.821
   },
   {
     "id": "portimao",

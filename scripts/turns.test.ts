@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { despike, findTurns, signedArea, startAt } from './turns';
+import { despike, findTurns, signedArea, splice, startAt } from './turns';
 import type { Pt } from '../src/lib/types';
 
 /** 600 × 300 m rounded rectangle, 50 m corner radius, clockwise on screen, starting mid bottom straight. */
@@ -41,4 +41,16 @@ describe('findTurns', () => {
   it('keeps the sharpest when asked for fewer', () => expect(findTurns(roundedRect(), 2).length).toBe(2));
   it('never invents turns on straights', () => expect(findTurns(roundedRect(), 9).length).toBe(4));
   it('signed area is positive for a clockwise (y down) lap', () => expect(signedArea(roundedRect())).toBeGreaterThan(0));
+});
+
+describe('splice', () => {
+  const square: Pt[] = [[0, 0], [100, 0], [200, 0], [300, 0], [300, 300], [0, 300]];
+  const chicane: Pt[] = [[100, 0], [150, 30], [200, 0]];
+  const want: Pt[] = [[100, 0], [150, 30], [200, 0], [300, 0], [300, 300], [0, 300], [0, 0]];
+  it('swaps the stretch between the ends for the chicane, whichever way it is drawn', () => {
+    expect(splice(square, chicane)).toEqual(want);
+    expect(splice(square, [...chicane].reverse())).toEqual(want);
+  });
+  it('changes nothing the second time', () => expect(splice(want, chicane)).toEqual(want));
+  it('refuses a way that does not touch the lap', () => expect(() => splice(square, [[100, 90], [200, 90]])).toThrow());
 });

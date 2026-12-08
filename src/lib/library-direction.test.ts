@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { FACTS } from '../../scripts/circuit-facts';
+import { MV_CIRCUITS } from '../../scripts/multiviewer';
 import { project, signedArea } from '../../scripts/turns';
 import { validateTrack } from './library';
 import { DEFAULT_SHEETS, evaluateSize } from './budget';
@@ -41,5 +42,20 @@ describe('the printed shape stays true to the circuit', () => {
     const t = load('red-bull-ring');
     const moved = { ...t, centerline: [...t.centerline.slice(40), ...t.centerline.slice(0, 40)] };
     expect(evaluateSize(moved, DEFAULT_SHEETS, 'A4').simplified.centerline).toEqual(evaluateSize(t, DEFAULT_SHEETS, 'A4').simplified.centerline);
+  });
+});
+
+describe('official turn numbers and layouts', () => {
+  const load = (id: string) => validateTrack(JSON.parse(readFileSync(`public/tracks/${id}.json`, 'utf8')));
+  it('circuits with MultiViewer data carry exactly the official number of turns', () => {
+    for (const id of Object.keys(MV_CIRCUITS)) expect([id, load(id).turns!.length]).toEqual([id, FACTS[id].turns]);
+  });
+  it('yas-marina starts on the straight before turn 1', () => {
+    const t = load('yas-marina');
+    expect(Math.hypot(t.turns![0][0] - t.start![0], t.turns![0][1] - t.start![1])).toBeLessThan(600);
+  });
+  it('barcelona and paul-ricard follow the real lap length', () => {
+    expect(Math.abs(load('barcelona').lengthKm - 4.657)).toBeLessThan(0.05);
+    expect(Math.abs(load('paul-ricard').lengthKm - 5.842)).toBeLessThan(0.05);
   });
 });

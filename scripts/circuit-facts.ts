@@ -2,7 +2,6 @@
 export type Fact = {
   turns: number;
   dir: 'cw' | 'acw' | 'figure8';
-  at?: number[]; // hand-checked turn positions, metres from the start line (used where OSM has no numbering)
 };
 
 export const FACTS: Record<string, Fact> = {
@@ -28,7 +27,7 @@ export const FACTS: Record<string, Fact> = {
   'nurburgring-gp': { turns: 15, dir: 'cw' },
   'paul-ricard': { turns: 15, dir: 'cw' },
   portimao: { turns: 15, dir: 'cw' },
-  'red-bull-ring': { turns: 10, dir: 'cw', at: [450, 1100, 1375, 2200, 2400, 2690, 3000, 3200, 3750, 3960] },
+  'red-bull-ring': { turns: 10, dir: 'cw' },
   'road-america': { turns: 14, dir: 'cw' },
   sebring: { turns: 17, dir: 'cw' },
   sepang: { turns: 15, dir: 'cw' },
